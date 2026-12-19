@@ -17,10 +17,24 @@ public:
         const auto& cfg = ConfigManager::Get();
         if (!cfg.show_xray_hud || cfg.daemon_mode == 2) return;
 
+        auto tel = KernelInterface::GetTelemetry();
         const float alpha = cfg.xray_opacity;
-        const float scale = ConfigManager::GetXRayScaleMultiplier();
 
-        ImGui::SetNextWindowPos(ImVec2(24.0f, 24.0f), ImGuiCond_FirstUseEver);
+        // Auto-Adjust HUD Bot: detects 4K UHD vs 1080p & PS5 Pro/Slim revision
+        const ImVec2 disp = ImGui::GetIO().DisplaySize;
+        const float disp_w = (disp.x > 100.0f) ? disp.x : 1920.0f;
+        const bool is_4k = (disp_w >= 2560.0f);
+        float auto_scale = is_4k ? 1.25f : 0.92f;
+        if (tel.is_ps5_pro) auto_scale *= 1.08f;
+
+        const float user_mult = ConfigManager::GetXRayScaleMultiplier();
+        const float scale = (cfg.xray_scale_mode == 1) ? auto_scale : (auto_scale * user_mult);
+
+        // Safe-Area margin (prevents TV overscan clipping on 1080p & 4K)
+        const float margin_x = disp_w * 0.022f;
+        const float margin_y = ((disp.y > 100.0f) ? disp.y : 1080.0f) * 0.028f;
+
+        ImGui::SetNextWindowPos(ImVec2(margin_x, margin_y), ImGuiCond_Always);
         ImGui::SetNextWindowBgAlpha(alpha * 0.82f);
         ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration |
                                  ImGuiWindowFlags_AlwaysAutoResize |
@@ -28,12 +42,11 @@ public:
                                  ImGuiWindowFlags_NoNav;
 
         if (ImGui::Begin("##HyperHEN_3DXRay_v096", nullptr, flags)) {
-            auto tel = KernelInterface::GetTelemetry();
-
             ImGui::TextColored(ImVec4(0.15f, 0.95f, 1.0f, alpha),
-                               "HyperHEN v0.9.6 | %s [%s] | FW %s [%s]",
+                               "HyperHEN v0.9.6 | %s [%s] | FW %s [%s] | %s AUTO",
                                tel.model_code, tel.board_id, tel.fw_string,
-                               tel.hv_xom_disabled ? "Kernel+HV" : "Kernel");
+                               tel.hv_xom_disabled ? "Kernel+HV" : "Kernel",
+                               is_4k ? "4K" : "1080p");
 
             if (cfg.xray_3d_board) {
                 const float cw = 340.0f * scale;
@@ -63,7 +76,7 @@ public:
                                static_cast<unsigned long long>(tel.free_ram_mb));
 
             auto profile = QwenBrain::Instance().ActiveProfile();
-            const char* ai_label = (profile == AIProfile::IDLE_LARGE) ? "Idle (<=6GB)" :
+            const char* ai_label = (profile == AIProfile::IDLE_LARGE) ? (tel.is_ps5_pro ? "Idle (<=7GB Pro)" : "Idle (<=6GB)") :
                                    (profile == AIProfile::INGAME_COMPACT) ? "1.5B-InGame" : "Standby";
 
             ImGui::TextColored(ImVec4(0.75f, 0.85f, 0.95f, alpha),
