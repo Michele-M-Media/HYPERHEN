@@ -22,6 +22,7 @@ along with this program; see the file COPYING. If not, see
 #include "external_symbols.hpp"
 #include "homeui_top_nav_patch.hpp"
 #include "hyper_p5_bridge.hpp"
+#include "hyperhen_bridge.h"
 #include "ipc.hpp"
 #include "plugin_ui_bridge_client.hpp"
 #include "proc.h"
@@ -836,6 +837,7 @@ int main(int argc, char const* argv[]) {
   if (g_settings.hype_voice && !shellui_play_startup_voice())
     LOG_WARN("Startup voice unavailable from the SceShellUI audio context");
   hyper_p5_bridge_start();
+    HyperHEN_Cpp_Start("/user/data/HyperHEN/config.ini");
   run_keep_alive();
   return 0;
 }
