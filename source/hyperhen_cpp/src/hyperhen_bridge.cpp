@@ -150,7 +150,7 @@ bool HyperHEN_Toolbox_QwenDownloadModel(int model_slot) {
         "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
         "Qwen/Qwen2.5-3B-Instruct-GGUF"
     };
-    std::string url = std::string("https://huggingface.co") + kRepos[model_slot] +
+    std::string url = std::string("https://huggingface.co/") + kRepos[model_slot] +
                       "/resolve/main/" + kFiles[model_slot];
     std::string dest = std::string("/data/HyperHEN/models/") + kFiles[model_slot];
     DaemonTerminal::Instance().Execute("ai [Download queued] " + url + " -> " + dest);
