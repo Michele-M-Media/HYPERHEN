@@ -10,6 +10,8 @@
 #include <fstream>
 #include <filesystem>
 #include <unistd.h>
+#include <atomic>
+
 
 using namespace hyperhen;
 
@@ -73,8 +75,10 @@ void HyperHEN_Cpp_OnResumeRestMode(void) {
     if (cfg.ce_enabled)    CheatEngineAI::Instance().Start();
     if (cfg.qwen_enabled)  QwenBrain::Instance().ResumeFromRestMode();
 }
+static std::atomic<bool> g_xray_game_running{false};
 
 void HyperHEN_Cpp_SetGameActive(bool is_active) {
+      g_xray_game_running.store(is_active);
     auto& cfg = ConfigManager::Get();
     if (!is_active) {
         KernelInterface::SetTargetGamePid(-1);
@@ -95,6 +99,7 @@ void HyperHEN_Cpp_SetGameProcess(int pid, bool is_active) {
 }
 
 void HyperHEN_Cpp_RenderXRayHud(void) {
+      if (g_xray_game_running.load()) return;
     XRayHud::Render();
 }
 
