@@ -1300,7 +1300,9 @@ void generate_hyperhen_cpp_sub_xml(std::string& xml_buffer,
                     .item("id_hh_xray_a70", "70%", "70")
                     .item("id_hh_xray_a90", "90%", "90");
               },
-              "Overlay transparency", "70");
+              "Overlay transparency", "70")        .toggle("id_hh_xray_hide_game", "Auto-Hide In-Game / Apps", true,
+                "Disable X-Ray HUD completely while a game or app is running");
+
     xml_buffer = page.build();
   }
 }
