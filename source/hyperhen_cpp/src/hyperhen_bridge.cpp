@@ -208,6 +208,14 @@ bool HyperHEN_Toolbox_CheatSaveTable(const char* title_id) {
     return CheatEngineAI::Instance().SaveCheatTable(title_id ? title_id : "UNKNOWN");
 }
 
+void HyperHEN_Toolbox_CheatAutopilot(const char* command_text) {
+    if (command_text) {
+        std::string res = CheatEngineAI::Instance().ExecuteAutopilotCommand(command_text);
+        DaemonTerminal::Instance().Execute("autopilot " + std::string(command_text));
+        (void)res;
+    }
+}
+
 // =========================================================================
 // 4. TOOLBOX MENU 3: DAEMON CONTROL & INTEGRATED TERMINAL
 // =========================================================================
