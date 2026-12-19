@@ -570,6 +570,14 @@ Host Service handler 仍属于后续集成。
 ---
 
 ## 8. 构建速查
+---
+## 9. HyperHEN v0.9.6 C++20 Subsystems (`source/hyperhen_cpp/`)
+
+- **Static Library & C-Bridge**: `libhyperhen_cpp.a` (`source/hyperhen_cpp/include/hyperhen_bridge.h`) provides modular C++20 subsystems linked into `shellui.elf` (`ScePad` + `hyperhen_cpp`).
+- **Zen 2 & PS5 Pro Scaling**: Pins idle AI threads to physical CCX1 cores (`8, 10, 12, 14`), in-game AI to OS cores (`12, 14`), and background daemons to CPU `15`. Automatically detects PS5 revisions (`CFI-10xx`–`CFI-70xx` Pro, cached in `/data/HyperHEN/hw_revision.cache`) to scale idle model limits (`<= 7 GB` / `4096` ctx on PS5 Pro vs. `<= 6 GB` / `2048` ctx on Base/Slim).
+- **ShellUI Toolbox Integration**: Exposes 6 native submenus (`hh_qwen.xml`, `hh_cheat_ai.xml`, `hh_daemon.xml`, `hh_audio.xml`, `hh_led.xml`, `hh_xray.xml`) routed via `Page::HyperHenCppSub` and handled by `onpress_hyperhen_cpp.cpp` (`id_hh_*`).
+- **First-Boot Auto-Setup**: `HyperHEN_Cpp_Start("/user/data/HyperHEN/config.ini")` elevates privileges (`uid=0`, `prison0`, `rootvnode`) and automatically creates `/data/HyperHEN/{cheats,music,models}` along with a default `config.ini` if missing.
+
 
 ```bash
 export PS5_PAYLOAD_SDK=/path/to/ps5-payload-sdk
