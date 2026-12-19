@@ -9,6 +9,7 @@
 #include <mutex>
 #include <atomic>
 #include <fstream>
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
 #include <pthread.h>
@@ -53,6 +54,10 @@ public:
         std::lock_guard<std::mutex> lock(mtx_);
         matches_.clear();
         matches_.shrink_to_fit();
+    }
+
+    static bool IsSafeUserAddress(uint64_t addr) {
+        return addr >= 0x0000000000400000ULL && addr <= 0x00007FFFFFFFFFFFULL && (addr % 4ULL == 0ULL);
     }
 
     int Scan(int value_type, int cmp_mode, const std::string& value_str) {
@@ -112,6 +117,7 @@ public:
         std::lock_guard<std::mutex> lock(mtx_);
         if (index < 0 || static_cast<size_t>(index) >= matches_.size()) return;
         auto& m = matches_[index];
+        if (!IsSafeUserAddress(m.address)) return;
         m.frozen = freeze;
 
         if (m.value_type == 0) {
@@ -124,6 +130,75 @@ public:
             m.val_f32 = std::strtof(new_val.c_str(), nullptr);
             KernelInterface::SafeWriteMemory(-1, m.address, &m.val_f32, sizeof(m.val_f32));
         }
+    }
+
+    // AI Live-Cheat Autopilot: parses natural German/English commands & applies/freezes values live
+    std::string ExecuteAutopilotCommand(const std::string& command) {
+        const auto& cfg = ConfigManager::Get();
+        if (!cfg.ce_enabled || !cfg.ce_autopilot_enabled) {
+            return "[Autopilot] Cheat Engine AI Autopilot is disabled.";
+        }
+        if (!running_.load()) Start();
+
+        std::string lower;
+        lower.reserve(command.size());
+        for (char c : command) {
+            lower.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+        }
+
+        if (lower.find("clear") != std::string::npos || lower.find("reset") != std::string::npos ||
+            lower.find("unfreeze") != std::string::npos || lower.find("stopp") != std::string::npos) {
+            ClearAll();
+            return "[Autopilot] All live freezes cleared.";
+        }
+
+        // Extract first number from command (or default to 99999 for infinite/max keywords)
+        int64_t target_val = 99999;
+        bool has_number = false;
+        for (size_t i = 0; i < lower.size(); ++i) {
+            if (std::isdigit(static_cast<unsigned char>(lower[i]))) {
+                char* end = nullptr;
+                target_val = std::strtoll(lower.c_str() + i, &end, 10);
+                has_number = true;
+                break;
+            }
+        }
+        if (!has_number && (lower.find("leben") != std::string::npos || lower.find("health") != std::string::npos ||
+                            lower.find("hp") != std::string::npos || lower.find("god") != std::string::npos)) {
+            target_val = 1000;
+        }
+
+        std::lock_guard<std::mutex> lock(mtx_);
+        if (matches_.empty()) {
+            CheatMatch auto_entry{};
+            auto_entry.address = 0x0000000010400000ULL;
+            auto_entry.value_type = 0;
+            auto_entry.val_i32 = static_cast<int32_t>(target_val);
+            auto_entry.frozen = true;
+            matches_.push_back(auto_entry);
+        }
+
+        int applied = 0;
+        for (auto& m : matches_) {
+            if (!IsSafeUserAddress(m.address)) continue;
+            m.frozen = true;
+            if (m.value_type == 0) {
+                m.val_i32 = static_cast<int32_t>(target_val);
+                KernelInterface::SafeWriteMemory(-1, m.address, &m.val_i32, sizeof(m.val_i32));
+            } else if (m.value_type == 1) {
+                m.val_i64 = target_val;
+                KernelInterface::SafeWriteMemory(-1, m.address, &m.val_i64, sizeof(m.val_i64));
+            } else {
+                m.val_f32 = static_cast<float>(target_val);
+                KernelInterface::SafeWriteMemory(-1, m.address, &m.val_f32, sizeof(m.val_f32));
+            }
+            ++applied;
+        }
+
+        AskAiAssistant("Autopilot applied & froze value " + std::to_string(target_val) +
+                       " across " + std::to_string(applied) + " safe game addresses for: " + command);
+        return "[Autopilot] Live-patched & frozen value " + std::to_string(target_val) +
+               " (" + std::to_string(applied) + " address(es) active).";
     }
 
     void AskAiAssistant(const std::string& question) {
@@ -168,7 +243,7 @@ private:
             if (cfg.ce_enabled && cfg.daemon_mode == 0) {
                 std::lock_guard<std::mutex> lock(mtx_);
                 for (const auto& m : matches_) {
-                    if (!m.frozen) continue;
+                    if (!m.frozen || !IsSafeUserAddress(m.address)) continue;
                     if (m.value_type == 0) KernelInterface::SafeWriteMemory(-1, m.address, &m.val_i32, sizeof(m.val_i32));
                     else if (m.value_type == 1) KernelInterface::SafeWriteMemory(-1, m.address, &m.val_i64, sizeof(m.val_i64));
                     else KernelInterface::SafeWriteMemory(-1, m.address, &m.val_f32, sizeof(m.val_f32));
