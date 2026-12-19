@@ -109,6 +109,18 @@ OnPressResult handle_hh_press(OnPressContext& ctx) {
         ctx.dirty = true;
         return OnPressResult::Consumed;
     }
+    if (id == "id_hh_xray_alpha") {
+        HyperHEN_Toolbox_XRaySetOpacity(parse_int_or(val, 70));
+        HyperHEN_Toolbox_SaveConfig();
+        ctx.dirty = true;
+        return OnPressResult::Consumed;
+    }
+    if (id == "id_hh_xray_hide_game") {
+        HyperHEN_Toolbox_XRaySetHideInGame(val == "1" || val == "true");
+        HyperHEN_Toolbox_SaveConfig();
+        ctx.dirty = true;
+        return OnPressResult::Consumed;
+    }
 
     return OnPressResult::NotMine;
 }
