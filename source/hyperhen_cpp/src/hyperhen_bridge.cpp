@@ -101,7 +101,6 @@ void HyperHEN_Cpp_SetGameProcess(int pid, bool is_active) {
 }
 
 void HyperHEN_Cpp_RenderXRayHud(void) {
-      if (g_xray_game_running.load()) return;
       if (g_xray_hide_in_game.load() && g_xray_game_running.load()) return;
 
     XRayHud::Render();
