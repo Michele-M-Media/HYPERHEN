@@ -69,10 +69,9 @@ constexpr OnPressDomain onpress_domain_for_page(Page page) {
     return OnPressDomain::HyperHenCppSub;
   case Page::HyperHenCppSub:
     return OnPressDomain::HyperHenCppSub;
-  case Page::None:
   case Page::SuperuserPass:
   case Page::RedirectOgDebug:
-    return OnPressDomain::PassThrough;
+  
   }
   return OnPressDomain::PassThrough;
 }
