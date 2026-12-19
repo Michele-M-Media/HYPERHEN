@@ -77,6 +77,9 @@ constexpr OnPressDomain onpress_domain_for_page(Page page) {
   return OnPressDomain::PassThrough;
 }
 
+constexpr bool toolbox_owns_settings_page(Page page) {
+  return onpress_domain_for_page(page) != OnPressDomain::PassThrough;
+}
 
 inline bool is_settings_xml_resource(std::string_view resource) {
   constexpr std::string_view suffix = ".xml";
