@@ -1,6 +1,7 @@
 #pragma once
 #include "hyperhen_config.hpp"
 #include "hyperhen_kernel.hpp"
+#include "hyperhen_zen_opt.hpp"
 #include "llama.h"
 
 #include <string>
@@ -18,8 +19,8 @@ namespace hyperhen {
 
 enum class AIProfile {
     NONE,
-    IDLE_LARGE,    // <= 6 GB model (when no game is active)
-    INGAME_COMPACT // Compact 1.5B model (in-game or RAM guard)
+    IDLE_LARGE,
+    INGAME_COMPACT
 };
 
 class QwenBrain {
@@ -155,8 +156,12 @@ private:
                            ? AIProfile::IDLE_LARGE
                            : AIProfile::INGAME_COMPACT;
 
+        Zen2Optimizer::OptimizeCurrentThread(
+            target == AIProfile::INGAME_COMPACT ? ZenThreadRole::QWEN_INGAME : ZenThreadRole::QWEN_IDLE_BURST
+        );
+
         uint64_t idle_size_mb = 0;
-        const uint64_t max_bytes = static_cast<uint64_t>(cfg.max_idle_model_gb) * 1024ULL * 1024ULL * 1024ULL;
+        const uint64_t max_bytes = Zen2Optimizer::GetMaxIdleModelBytes(cfg.max_idle_model_gb);
         if (target == AIProfile::IDLE_LARGE) {
             if (!FileExistsAndUnderLimit(cfg.qwen_model_idle, max_bytes, idle_size_mb) ||
                 (tel.free_ram_mb < idle_size_mb + static_cast<uint64_t>(cfg.min_free_ram_mb))) {
@@ -178,13 +183,12 @@ private:
 
         uint64_t dummy_mb = 0;
         if (!FileExistsAndUnderLimit(target_path, max_bytes, dummy_mb)) {
-            SetResponse("[Qwen] No valid GGUF model (<= " +
-                        std::to_string(cfg.max_idle_model_gb) + " GB) found under /data/HyperHEN/models/.");
+            SetResponse("[Qwen] No valid GGUF model found under /data/HyperHEN/models/.");
             return;
         }
 
         llama_model_params mparams = llama_model_default_params();
-        mparams.n_gpu_layers = 0; // Keep GPU exclusive to ShellUI & games
+        mparams.n_gpu_layers = 0;
         mparams.use_mmap     = true;
 
         model_ = llama_model_load_from_file(target_path.c_str(), mparams);
@@ -193,11 +197,14 @@ private:
             return;
         }
 
-        int threads = (target == AIProfile::IDLE_LARGE) ? cfg.qwen_threads_idle : cfg.qwen_threads_ingame;
+        const bool is_ingame = (target == AIProfile::INGAME_COMPACT);
+        int threads = Zen2Optimizer::GetRecommendedThreads(is_ingame);
         if (tel.soc_temp_c >= static_cast<float>(cfg.thermal_throttle_c)) {
             threads = std::min(threads, 2);
         }
-        const int ctx_size = (target == AIProfile::IDLE_LARGE) ? cfg.qwen_ctx_idle : cfg.qwen_ctx_ingame;
+        const int ctx_size = Zen2Optimizer::GetRecommendedContextSize(
+            is_ingame ? cfg.qwen_ctx_ingame : cfg.qwen_ctx_idle, is_ingame
+        );
 
         llama_context_params cparams = llama_context_default_params();
         cparams.n_ctx           = static_cast<uint32_t>(ctx_size);
@@ -270,6 +277,7 @@ private:
     }
 
     void WorkerLoop() {
+        Zen2Optimizer::OptimizeCurrentThread(ZenThreadRole::QWEN_IDLE_BURST);
         while (running_.load()) {
             std::string prompt;
             {
@@ -332,7 +340,7 @@ private:
     std::queue<std::string> prompt_queue_;
 
     std::mutex resp_mtx_;
-    std::string last_response_ = "Qwen v0.9.6 ready.";
+    std::string last_response_ = "Qwen v0.9.6 ready (Zen 2 Optimized).";
 };
 
 } // namespace hyperhen

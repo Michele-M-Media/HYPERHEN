@@ -2,6 +2,7 @@
 #include "hyperhen_config.hpp"
 #include "hyperhen_kernel.hpp"
 #include "hyperhen_qwen_brain.hpp"
+#include "hyperhen_zen_opt.hpp"
 
 #include <string>
 #include <vector>
@@ -161,6 +162,7 @@ private:
     }
 
     void FreezeLoop() {
+        Zen2Optimizer::OptimizeCurrentThread(ZenThreadRole::BACKGROUND_DAEMON);
         while (running_.load()) {
             const auto& cfg = ConfigManager::Get();
             if (cfg.ce_enabled && cfg.daemon_mode == 0) {

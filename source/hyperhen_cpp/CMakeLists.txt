@@ -27,19 +27,22 @@ target_compile_definitions(hyperhen_cpp
         HYPERHEN_KERNEL_HV_ENABLED=1
 )
 
-target_compile_options(hyperhen_cpp
-    PRIVATE
-        -O2
-        -Wall
-        -Wextra
-        -fno-exceptions
-        -fno-rtti
+target_compile_options(hyperhen_cpp PRIVATE
+    -O3
+    -march=znver2
+    -mtune=znver2
+    -mavx2
+    -mfma
+    -mf16c
+    -Wall
+    -Wextra
+    -fno-exceptions
+    -fno-rtti
 )
 
-target_link_libraries(hyperhen_cpp
-    PUBLIC
-        SceAudioOut
-        ScePad
-        SceUserService
-        pthread
+target_link_libraries(hyperhen_cpp PUBLIC
+    SceAudioOut
+    ScePad
+    SceUserService
+    pthread
 )

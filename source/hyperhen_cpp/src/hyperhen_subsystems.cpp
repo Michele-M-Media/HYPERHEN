@@ -2,6 +2,7 @@
 #include "dr_mp3.h"
 #include "hyperhen_subsystems.hpp"
 #include "hyperhen_config.hpp"
+#include "hyperhen_zen_opt.hpp"
 
 #include <fstream>
 #include <algorithm>
@@ -174,6 +175,8 @@ void* AudioSubsystem::AudioThreadEntry(void* arg) {
 }
 
 void AudioSubsystem::AudioLoop() {
+    Zen2Optimizer::OptimizeCurrentThread(ZenThreadRole::BACKGROUND_DAEMON);
+
 #if HAS_PS5_AUDIO_SDK
     sceAudioOutInit();
     auto open_port = []() -> int32_t {
