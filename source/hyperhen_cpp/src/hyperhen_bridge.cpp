@@ -76,6 +76,8 @@ void HyperHEN_Cpp_OnResumeRestMode(void) {
     if (cfg.qwen_enabled)  QwenBrain::Instance().ResumeFromRestMode();
 }
 static std::atomic<bool> g_xray_game_running{false};
+static std::atomic<bool> g_xray_hide_in_game{true};
+
 
 void HyperHEN_Cpp_SetGameActive(bool is_active) {
       g_xray_game_running.store(is_active);
@@ -100,6 +102,8 @@ void HyperHEN_Cpp_SetGameProcess(int pid, bool is_active) {
 
 void HyperHEN_Cpp_RenderXRayHud(void) {
       if (g_xray_game_running.load()) return;
+      if (g_xray_hide_in_game.load() && g_xray_game_running.load()) return;
+
     XRayHud::Render();
 }
 
@@ -332,6 +336,10 @@ void HyperHEN_Toolbox_LedGetRGB(uint8_t* out_r, uint8_t* out_g, uint8_t* out_b) 
 // =========================================================================
 void HyperHEN_Toolbox_ToggleXRayHud(bool enabled) {
     ConfigManager::Get().show_xray_hud = enabled;
+}
+
+void HyperHEN_Toolbox_XRaySetHideInGame(bool hide_in_game) {
+  g_xray_hide_in_game.store(hide_in_game);
 }
 
 void HyperHEN_Toolbox_XRaySet3DBoard(bool enabled) {
