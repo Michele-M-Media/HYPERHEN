@@ -24,6 +24,8 @@ enum class OnPressDomain : unsigned char {
   Progress,
   RemotePlay,
   DynamicPlugin,
+  HyperHenCppSub,
+
 };
 
 /**
