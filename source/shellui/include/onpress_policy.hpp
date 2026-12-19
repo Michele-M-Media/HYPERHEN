@@ -67,17 +67,16 @@ constexpr OnPressDomain onpress_domain_for_page(Page page) {
     return OnPressDomain::HyperHenCppSub;
       case Page::HyperHenCppSub:
     return OnPressDomain::HyperHenCppSub;
-
+  case Page::HyperHenCppSub:
+    return OnPressDomain::HyperHenCppSub;
   case Page::None:
   case Page::SuperuserPass:
   case Page::RedirectOgDebug:
-   return OnPressDomain::PassThrough;
-   
+    return OnPressDomain::PassThrough;
+  }
+  return OnPressDomain::PassThrough;
 }
 
-constexpr bool toolbox_owns_settings_page(Page page) {
-  return onpress_domain_for_page(page) != OnPressDomain::PassThrough;
-}
 
 inline bool is_settings_xml_resource(std::string_view resource) {
   constexpr std::string_view suffix = ".xml";
