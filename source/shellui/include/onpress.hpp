@@ -70,6 +70,9 @@ const OnPressPrefixEntry *onpress_sprx_prefix(size_t *count);
 const OnPressExactEntry *onpress_plugins_exact(size_t *count);
 const OnPressPrefixEntry *onpress_plugins_prefix(size_t *count);
 
+const OnPressPrefixEntry *onpress_hyperhen_cpp_prefix(size_t *count);
+
+
 /**
  * Shared built-in plugin handlers (root page + plugins page).
  * Run toggles change the current session only. Autoload toggles persist for
