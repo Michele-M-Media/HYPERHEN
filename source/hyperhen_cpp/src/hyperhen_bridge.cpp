@@ -433,6 +433,7 @@ bool HyperHEN_Toolbox_SaveConfig(void) {
         << "[QwenAI]\n"
         << "qwen_enabled=" << (cfg.qwen_enabled ? 1 : 0) << "\n"
         << "qwen_auto_switch=" << (cfg.qwen_auto_switch ? 1 : 0) << "\n"
+        << "voice_bridge_enabled=" << (cfg.voice_bridge_enabled ? 1 : 0) << "\n"
         << "qwen_idle_unload_sec=" << cfg.qwen_idle_unload_sec << "\n"
         << "max_idle_model_gb=" << cfg.max_idle_model_gb << "\n"
         << "qwen_model_idle=" << cfg.qwen_model_idle << "\n"
