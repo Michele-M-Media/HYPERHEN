@@ -9,6 +9,7 @@
 #include <sys/sysctl.h>
 #include <sys/ptrace.h>
 #include <sys/wait.h>
+#include <sys/stat.h>
 
 #if __has_include(<ps5/kernel.h>)
 extern "C" {
@@ -26,8 +27,9 @@ enum class ConsoleRevision {
     PS5_FAT_10XX,   // Board EDM-010 (7nm Launch)
     PS5_FAT_11XX,   // Board EDM-020 (7nm Rev 2)
     PS5_FAT_12XX,   // Board EDM-030 (6nm Oberon Plus)
-    PS5_SLIM_20XX,  // Board EDM-040 (6nm Slim)
-    PS5_PRO_70XX    // Board Trinity (PS5 Pro, FW >= 9.05)
+    PS5_SLIM_20XX,  // Board EDM-040 (6nm Slim CFI-20xx)
+    PS5_SLIM_21XX,  // Board EDM-041 (6nm Slim Rev2 CFI-21xx)
+    PS5_PRO_70XX    // Board Trinity (PS5 Pro CFI-70xx / CFI-71xx, FW >= 9.05)
 };
 
 struct SystemTelemetry {
@@ -35,12 +37,15 @@ struct SystemTelemetry {
     char model_code[24] = "CFI-1216A";
     char board_id[16]   = "EDM-030";
     const char* revision_name = "PS5 6nm (CFI-12xx)";
+    const char* hypercore_stage = "HyperCore (kstuff-a53)";
     uint32_t fw_version = 0x13600000;
     char fw_string[16]  = "13.60";
     bool fw_supported   = false;
+    bool is_ps5_pro     = false;
     bool kernel_rw_active = false;
     bool hv_xom_disabled  = false;
     bool root_escaped     = false;
+    int  active_game_pid  = -1;
     float cpu_temp_c = 0.0f;
     float soc_temp_c = 0.0f;
     uint64_t free_ram_mb = 4096;
@@ -52,8 +57,11 @@ public:
     static constexpr uint32_t kMaxSupportedFw = 0x13600000; // FW 13.60
     static constexpr uint32_t kMinProFw       = 0x09050000; // PS5 Pro launch FW 9.05
 
+    static bool ElevateSelfToRoot() {
+        return ElevateCurrentProcess();
+    }
+
     // Elevates the current daemon process to uid=0, escapes jail (prison0) and sets rootvnode
-    // Uses PS5 Payload SDK dynamic kernel helpers (offset-independent across FW 6.00 - 13.60)
     static bool ElevateCurrentProcess() {
         static bool already_elevated = false;
         if (already_elevated) return true;
@@ -89,12 +97,14 @@ public:
         }
 
         SystemTelemetry info = cached_hw;
+        info.active_game_pid = GetTargetGamePid();
         if (info.fw_supported) {
             info.kernel_rw_active = CheckKernelRwAvailable();
             info.hv_xom_disabled  = CheckHypervisorUnlocked();
             info.root_escaped     = (getuid() == 0);
-            info.cpu_temp_c       = (info.revision == ConsoleRevision::PS5_FAT_11XX) ? 55.0f : 51.0f;
-            info.soc_temp_c       = (info.revision == ConsoleRevision::PS5_FAT_11XX) ? 56.0f : 52.0f;
+            info.hypercore_stage  = DetectRuntimeHyperCoreStage(info.fw_version);
+            info.cpu_temp_c       = EstimateCpuTemp(info.revision);
+            info.soc_temp_c       = info.cpu_temp_c + 1.0f;
             info.free_ram_mb      = QueryAvailableRamMB();
         }
         return info;
@@ -109,7 +119,7 @@ public:
     }
 
     static bool IsProModel() {
-        return GetTelemetry().revision == ConsoleRevision::PS5_PRO_70XX;
+        return GetTelemetry().is_ps5_pro;
     }
 
     static void SetTargetGamePid(int pid) {
@@ -127,7 +137,6 @@ public:
         return is_user || is_kernel;
     }
 
-    // Safe read supporting both Kernel space (kernel_copyout) and Userland game processes (PT_IO)
     static bool SafeReadMemory(int pid, uint64_t addr, void* out_buf, size_t len) {
         if (!out_buf || !IsValidUserOrKernelAddress(addr, len)) return false;
         if (!GetTelemetry().kernel_rw_active) return false;
@@ -143,7 +152,6 @@ public:
         return ReadWriteGameProcessMemory(target_pid, addr, out_buf, len, false);
     }
 
-    // Safe write supporting both Kernel/.text space (kernel_copyin + Byepervisor) and Game processes (PT_IO)
     static bool SafeWriteMemory(int pid, uint64_t addr, const void* in_buf, size_t len) {
         if (!in_buf || !IsValidUserOrKernelAddress(addr, len)) return false;
         if (!GetTelemetry().kernel_rw_active) return false;
@@ -165,7 +173,32 @@ private:
         return active_pid;
     }
 
-    // Uses FreeBSD/Orbis PT_ATTACH + PT_IO + guaranteed PT_DETACH so games never stay frozen
+    static float EstimateCpuTemp(ConsoleRevision rev) {
+        if (rev == ConsoleRevision::PS5_FAT_11XX) return 55.0f;
+        if (rev == ConsoleRevision::PS5_SLIM_20XX || rev == ConsoleRevision::PS5_SLIM_21XX) return 53.5f;
+        if (rev == ConsoleRevision::PS5_PRO_70XX) return 52.0f;
+        return 51.0f;
+    }
+
+    // Runtime detection for kstuff-a53, kstuff-lite & Bypervisor stages
+    static const char* DetectRuntimeHyperCoreStage(uint32_t fw_ver) {
+        struct stat st{};
+        if (stat("/dev/kstuff", &st) == 0 || stat("/data/HyperHEN/kstuff.sentinel", &st) == 0) {
+            if (fw_ver == 0x13400000 || fw_ver == 0x13420000) {
+                return "HyperCore (kstuff-lite 13.4x)";
+            }
+            return "HyperCore (kstuff-a53 + PPR)";
+        }
+        if (fw_ver == 0x09400000 || fw_ver == 0x12700000 ||
+            fw_ver == 0x13000000 || fw_ver == 0x13200000 || fw_ver == 0x13600000) {
+            return "Bypervisor Reborn + HyperCore";
+        }
+        if (fw_ver >= 0x11600000 && fw_ver <= 0x12600000) {
+            return "HyperCore (No-PPR Compat)";
+        }
+        return "HyperCore (A53/PPR + BackPork)";
+    }
+
     static bool ReadWriteGameProcessMemory(int pid, uint64_t addr, void* buf, size_t len, bool is_write) {
         if (ptrace(PT_ATTACH, pid, nullptr, 0) != 0) {
             return false;
@@ -182,7 +215,6 @@ private:
 
         bool ok = (ptrace(PT_IO, pid, reinterpret_cast<caddr_t>(&iod), 0) == 0) && (iod.piod_len == len);
 
-        // Always detach immediately so the game continues running smoothly
         ptrace(PT_DETACH, pid, reinterpret_cast<caddr_t>(1), 0);
         return ok;
     }
@@ -204,7 +236,7 @@ private:
             info.fw_supported = false;
             return;
         }
-        if (info.revision == ConsoleRevision::PS5_PRO_70XX && info.fw_version < kMinProFw) {
+        if (info.is_ps5_pro && info.fw_version < kMinProFw) {
             info.fw_supported = false;
             return;
         }
@@ -257,11 +289,17 @@ private:
             }
         }
 
-        if (std::strncmp(out.model_code, "CFI-70", 6) == 0) {
+        out.is_ps5_pro = false;
+        if (std::strncmp(out.model_code, "CFI-70", 6) == 0 || std::strncmp(out.model_code, "CFI-71", 6) == 0) {
             out.revision = ConsoleRevision::PS5_PRO_70XX;
+            out.is_ps5_pro = true;
             std::snprintf(out.board_id, sizeof(out.board_id), "TRINITY-PRO");
-            out.revision_name = "PS5 Pro (CFI-70xx)";
-        } else if (std::strncmp(out.model_code, "CFI-20", 6) == 0 || std::strncmp(out.model_code, "CFI-21", 6) == 0) {
+            out.revision_name = "PS5 Pro (CFI-70xx/71xx)";
+        } else if (std::strncmp(out.model_code, "CFI-21", 6) == 0) {
+            out.revision = ConsoleRevision::PS5_SLIM_21XX;
+            std::snprintf(out.board_id, sizeof(out.board_id), "EDM-041");
+            out.revision_name = "PS5 Slim Rev2 (CFI-21xx)";
+        } else if (std::strncmp(out.model_code, "CFI-20", 6) == 0) {
             out.revision = ConsoleRevision::PS5_SLIM_20XX;
             std::snprintf(out.board_id, sizeof(out.board_id), "EDM-040");
             out.revision_name = "PS5 Slim (CFI-20xx)";
