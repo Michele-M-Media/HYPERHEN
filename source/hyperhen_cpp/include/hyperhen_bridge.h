@@ -93,6 +93,7 @@ void HyperHEN_Toolbox_LedGetRGB(uint8_t* out_r, uint8_t* out_g, uint8_t* out_b);
 // 7. TOOLBOX MENU 6: X-RAY 3D HUD (Opacity, 3D PCB, Traces, Revision Cache)
 // =========================================================================
 void HyperHEN_Toolbox_ToggleXRayHud(bool enabled);
+void HyperHEN_Toolbox_XRaySetHideInGame(bool hide_in_game);
 void HyperHEN_Toolbox_XRaySet3DBoard(bool enabled);
 void HyperHEN_Toolbox_XRaySetTracesAnim(bool enabled);
 void HyperHEN_Toolbox_XRaySetOpacity(int percent_10_to_100);
