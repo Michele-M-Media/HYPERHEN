@@ -33,6 +33,8 @@ RouteResult resolve_resource(const RouteInput &in) {
   out.flags.is_plugin_progress = (in.resource == kPluginProgressXml);
   out.flags.is_remote_play = (in.resource == kRemotePlayXml);
   out.flags.is_su_menu = (in.resource == kSuperuserXml);
+  out.flags.is_hyperhen_cpp_sub =
+      parse_hyperhen_cpp_resource(in.resource, nullptr);
 
   if (in.cheats_shortcut || in.cheats_shortcut_not_open) {
     out.flags.is_debug_settings = false;
@@ -73,6 +75,8 @@ RouteResult resolve_resource(const RouteInput &in) {
     out.page = Page::RemotePlay;
   } else if (out.flags.is_su_menu) {
     out.page = Page::SuperuserPass;
+  } else if (out.flags.is_hyperhen_cpp_sub) {
+    out.page = Page::HyperHenCppSub;
   } else {
     out.page = Page::None;
   }
