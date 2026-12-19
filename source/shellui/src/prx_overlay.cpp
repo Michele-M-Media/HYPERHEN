@@ -10,6 +10,7 @@
 #include <onion/settings.hpp>
 #include "plugin_progress.hpp"
 #include "hypershell.hpp"
+#include "hyperhen_bridge.h"
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -670,4 +671,19 @@ void OnRender_Hook(MonoObject* instance) {
   shellui_poll_cheat_progress();
   shellui_poll_plugin_progress();
   hypershell_frame(instance);
+	  static int hh_frame_div = 0;
+  if (++hh_frame_div >= 60) {
+    hh_frame_div = 0;
+    const int app_id = sceSystemServiceGetAppIdOfRunningBigApp
+                           ? sceSystemServiceGetAppIdOfRunningBigApp()
+                           : -1;
+    HyperHEN_Cpp_SetGameProcess(app_id, app_id > 0 ? 1 : 0);
+  }
+  HyperHEN_Cpp_RenderXRayHud(static_cast<float>(std::atof(cpu_temp)),
+                             static_cast<float>(std::atof(gpu_temp)),
+                             Usage[0],
+                             static_cast<float>(RAM.Used),
+                             static_cast<float>(RAM.Total),
+                             0);
+
 }
