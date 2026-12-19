@@ -90,12 +90,12 @@ OnPressResult dispatch_toolbox_press(toolbox::OnPressDomain domain,
     break;
   case toolbox::OnPressDomain::PassThrough:
   case toolbox::OnPressDomain::DynamicPlugin:
-    break;
-
+       break;
+  }
   return result;
 }
-
 } // namespace
+
 
 int OnPress_Hook(MonoObject *Instance, MonoObject *element, MonoObject *e) {
   if (!shellui_hooks_are_ready())
