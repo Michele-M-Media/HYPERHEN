@@ -1166,7 +1166,7 @@ void generate_toolbox_xml(std::string& new_xml) {
           },
           "Native C++20 Zen 2 & PS5 Pro modules", kIconHyperHen,
           "id_hh_link_qwen")
-      .group
+      .group(
           "id_hyperhen_credit_options", toolbox_i18n::tr("group.about"),
           [](ps5ui::Group& g) { append_toolbox_about_group(g); },
           toolbox_i18n::tr("group.about.sub"), kIconAbout, std::nullopt,
