@@ -71,9 +71,8 @@ constexpr OnPressDomain onpress_domain_for_page(Page page) {
   case Page::None:
   case Page::SuperuserPass:
   case Page::RedirectOgDebug:
-    return OnPressDomain::PassThrough;
-  }
-  return OnPressDomain::PassThrough;
+   return OnPressDomain::PassThrough;
+   
 }
 
 constexpr bool toolbox_owns_settings_page(Page page) {
