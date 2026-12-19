@@ -2,10 +2,14 @@
 #include "hyperhen_config.hpp"
 #include "hyperhen_kernel.hpp"
 #include "hyperhen_qwen_brain.hpp"
+#include "hyperhen_cheat_ai.hpp"
+#include "hyperhen_subsystems.hpp"
+#include "hyperhen_led.hpp"
 #include <string>
 #include <sstream>
 #include <vector>
 #include <mutex>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 
@@ -18,17 +22,111 @@ public:
         return inst;
     }
 
-    void Execute(const std::string& raw_cmd) {
+    // DualSense Voice-Command-Bridge (whisper.cpp -> CheatEngineAI / Audio / LED / QwenBrain)
+    std::string ExecuteVoiceCommand(const std::string& spoken_text) {
+        if (spoken_text.empty()) return "[Voice] Empty voice transcript.";
+        if (!ConfigManager::Get().voice_bridge_enabled) {
+            return "[Voice] DualSense Voice-Bridge is disabled in config.";
+        }
+
+        std::string lower;
+        lower.reserve(spoken_text.size());
+        for (char c : spoken_text) {
+            lower.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+        }
+
+        std::string reply;
+        if (lower.find("leben") != std::string::npos || lower.find("geld") != std::string::npos ||
+            lower.find("munition") != std::string::npos || lower.find("health") != std::string::npos ||
+            lower.find("money") != std::string::npos || lower.find("ammo") != std::string::npos ||
+            lower.find("god") != std::string::npos || lower.find("cheat") != std::string::npos ||
+            lower.find("freeze") != std::string::npos || lower.find("unendlich") != std::string::npos) {
+            reply = CheatEngineAI::Instance().ExecuteAutopilotCommand(spoken_text);
+        } else if (lower.find("musik") != std::string::npos || lower.find("music") != std::string::npos ||
+                   lower.find("mp3") != std::string::npos) {
+            if (lower.find("stop") != std::string::npos || lower.find("pause") != std::string::npos ||
+                lower.find("aus") != std::string::npos) {
+                AudioSubsystem::Instance().Pause();
+                reply = "[Voice -> Audio] Playback paused.";
+            } else if (lower.find("next") != std::string::npos || lower.find("weiter") != std::string::npos ||
+                       lower.find("skip") != std::string::npos) {
+                AudioSubsystem::Instance().NextTrack();
+                reply = "[Voice -> Audio] Next track: " + AudioSubsystem::Instance().CurrentTrackName();
+            } else {
+                AudioSubsystem::Instance().Start();
+                AudioSubsystem::Instance().Play();
+                reply = "[Voice -> Audio] Playing: " + AudioSubsystem::Instance().CurrentTrackName();
+            }
+        } else if (lower.find("led") != std::string::npos || lower.find("licht") != std::string::npos) {
+            const auto& cfg = ConfigManager::Get();
+            LedTarget tgt = static_cast<LedTarget>(cfg.led_target);
+            if (lower.find("rot") != std::string::npos || lower.find("red") != std::string::npos) {
+                LedController::Instance().ApplyColor(tgt, 255, 25, 45);
+                reply = "[Voice -> LED] Color set to Crimson Red.";
+            } else if (lower.find("grün") != std::string::npos || lower.find("green") != std::string::npos) {
+                LedController::Instance().ApplyColor(tgt, 0, 255, 136);
+                reply = "[Voice -> LED] Color set to Emerald Green.";
+            } else if (lower.find("lila") != std::string::npos || lower.find("purple") != std::string::npos) {
+                LedController::Instance().ApplyColor(tgt, 180, 50, 255);
+                reply = "[Voice -> LED] Color set to Neon Purple.";
+            } else {
+                LedController::Instance().ApplyColor(tgt, 0, 220, 255);
+                reply = "[Voice -> LED] Color set to HyperHEN Cyan.";
+            }
+        } else if (lower.find("temp") != std::string::npos || lower.find("warm") != std::string::npos ||
+                   lower.find("status") != std::string::npos) {
+            auto tel = KernelInterface::GetTelemetry();
+            char buf[160];
+            std::snprintf(buf, sizeof(buf), "[Voice -> Status] %s | SoC %.1f C | Free RAM %llu MB",
+                          tel.model_code, tel.soc_temp_c, static_cast<unsigned long long>(tel.free_ram_mb));
+            reply = buf;
+        } else {
+            QwenBrain::Instance().SubmitPrompt(spoken_text);
+            reply = "[Voice -> Qwen AI] Prompt sent: " + spoken_text;
+        }
+
+        {
+            std::lock_guard<std::mutex> lock(mtx_);
+            last_voice_reply_ = reply;
+            AppendLine("[VOICE] " + spoken_text);
+            AppendLine(reply);
+        }
+        return reply;
+    }
+
+    std::string GetLastVoiceReply() const {
         std::lock_guard<std::mutex> lock(mtx_);
+        return last_voice_reply_;
+    }
+
+    void Execute(const std::string& raw_cmd) {
         if (raw_cmd.empty()) return;
-        AppendLine("> " + raw_cmd);
 
         std::istringstream iss(raw_cmd);
         std::string cmd;
         iss >> cmd;
 
+        if (cmd == "voice" || cmd == "autopilot") {
+            std::string rest;
+            std::getline(iss, rest);
+            size_t first = rest.find_first_not_of(" \t");
+            if (first != std::string::npos) rest = rest.substr(first);
+            if (cmd == "voice") {
+                ExecuteVoiceCommand(rest);
+            } else {
+                std::string res = CheatEngineAI::Instance().ExecuteAutopilotCommand(rest);
+                std::lock_guard<std::mutex> lock(mtx_);
+                AppendLine("> " + raw_cmd);
+                AppendLine(res);
+            }
+            return;
+        }
+
+        std::lock_guard<std::mutex> lock(mtx_);
+        AppendLine("> " + raw_cmd);
+
         if (cmd == "help") {
-            AppendLine("Commands: status | root | pid <id> | peek <hex> | poke <hex> <val> | inject_hex <addr> <bytes> | lua <code> | ai <prompt>");
+            AppendLine("Commands: status | root | pid <id> | peek <hex> | poke <hex> <val> | inject_hex <addr> <bytes> | lua <code> | ai <prompt> | voice <cmd> | autopilot <cheat>");
         } else if (cmd == "status") {
             auto tel = KernelInterface::GetTelemetry();
             char buf[220];
@@ -131,7 +229,8 @@ private:
     }
 
     mutable std::mutex mtx_;
-    std::string log_buffer_ = "HyperHEN v0.9.6 Daemon Terminal ready. Type 'help'.\n";
+    std::string log_buffer_ = "HyperHEN v0.9.7 Daemon Terminal & Voice-Bridge ready. Type 'help'.\n";
+    std::string last_voice_reply_ = "Voice-Bridge ready.";
 };
 
 } // namespace hyperhen
