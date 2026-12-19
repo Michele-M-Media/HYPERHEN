@@ -85,16 +85,12 @@ OnPressResult dispatch_toolbox_press(toolbox::OnPressDomain domain,
   case toolbox::OnPressDomain::RemotePlay:
     run_exact(onpress_network_exact);
     break;
+  case toolbox::OnPressDomain::HyperHenCppSub:
+    run_prefix(onpress_hyperhen_cpp_prefix);
+    break;
   case toolbox::OnPressDomain::PassThrough:
   case toolbox::OnPressDomain::DynamicPlugin:
-      case toolbox::OnPressDomain::HyperHenCppSub: {
-    size_t count = 0;
-    const auto *entries = onpress_hyperhen_cpp_prefix(&count);
-    return try_prefix(ctx, entries, count);
-  }
-
     break;
-  }
 
   return result;
 }
