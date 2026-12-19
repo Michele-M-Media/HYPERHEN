@@ -34,6 +34,9 @@ void generate_toolbox_xml(std::string &new_xml);
 void generate_cheats_xml(std::string &new_xml, std::string &not_open_tid,
                          bool running_as_debug_settings,
                          bool show_while_not_open);
+void generate_hyperhen_cpp_sub_xml(std::string &xml_buffer,
+                                   const std::string &sub_id);
+
 static MonoDomain *current_mono_domain() {
   MonoDomain *domain = (mono_domain_get ? mono_domain_get() : nullptr);
   return domain ? domain : Root_Domain;
@@ -189,6 +192,13 @@ uint64_t GetManifestResourceStream_Hook(uint64_t inst, MonoString *FileName) {
   case toolbox::Page::RemotePlay:
     generate_remote_play_xml(new_xml_string);
     break;
+            case toolbox::Page::HyperHenCppSub: {
+        std::string sub_id;
+        toolbox::parse_hyperhen_cpp_resource(resourceName, &sub_id);
+        generate_hyperhen_cpp_sub_xml(new_xml_string, sub_id);
+        break;
+      }
+
   default:
     return GetManifestResourceStream_Original(inst, FileName);
     }

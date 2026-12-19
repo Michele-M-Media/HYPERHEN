@@ -43,6 +43,8 @@
 #include <onion/payload_identity.h>
 #include <onion/hyper_model_catalog.hpp>
 #include <onion/hyper_voice_catalog.hpp>
+#include "hyperhen_bridge.h"
+
 
 void escapeXML(std::string& input);
 bool Get_Running_App_TID(std::string& title_id, int& BigAppid);
@@ -1141,6 +1143,29 @@ void generate_toolbox_xml(std::string& new_xml) {
           [](ps5ui::Group& g) { append_toolbox_debug_group(g); },
           toolbox_i18n::tr("group.debug.sub"), kIconDebug,
           "id_app_jailbreak_enabled")
+          .group(
+          "id_group_hyperhen_cpp", "HyperHEN v0.9.6 Subsystems",
+          [](ps5ui::Group& g) {
+            g.link("id_hh_link_qwen", "Qwen AI Assistant", "hh_qwen.xml",
+                   "Local llama.cpp LLM (7B Idle / 1.5B In-Game)", kIconDebug)
+                .link("id_hh_link_cheat_ai", "Cheat Engine KI",
+                      "hh_cheat_ai.xml",
+                      "Memory scanner, freeze & AI offset analysis",
+                      kIconCheats)
+                .link("id_hh_link_daemon", "Daemon Control & Terminal",
+                      "hh_daemon.xml",
+                      "Smart Eco standby & interactive root console",
+                      kIconSettings)
+                .link("id_hh_link_audio", "Audio & MP3 Player", "hh_audio.xml",
+                      "USB MP3 playback, web radio & 3-band EQ", kIconOverlay)
+                .link("id_hh_link_led", "LED Control", "hh_led.xml",
+                      "DualSense lightbar & PS5 console RGB LED", kIconMonitor)
+                .link("id_hh_link_xray", "X-Ray 3D HUD", "hh_xray.xml",
+                      "Isometric 3D APU/RAM thermal & load overlay",
+                      kIconOverlay);
+          },
+          "Native C++20 Zen 2 & PS5 Pro modules", kIconHyperHen,
+          "id_hh_link_qwen")
       .group(
           "id_hyperhen_credit_options", toolbox_i18n::tr("group.about"),
           [](ps5ui::Group& g) { append_toolbox_about_group(g); },
@@ -1148,4 +1173,136 @@ void generate_toolbox_xml(std::string& new_xml) {
           ps5ui::Style::Center);
 
   new_xml = page.build();
+}
+void generate_hyperhen_cpp_sub_xml(std::string& xml_buffer,
+                                   const std::string& sub_id) {
+  if (sub_id == "qwen") {
+    ps5ui::Page page("id_hh_page_qwen", "Qwen AI Assistant");
+    page.label("id_hh_qwen_status",
+               std::string("Status: ") + HyperHEN_Toolbox_GetQwenStatus())
+        .list("id_hh_qwen_mode", "Operating Mode",
+              [](ps5ui::ListBuilder& L) {
+                L.item("id_hh_qwen_mode_0", "Off", "0")
+                    .item("id_hh_qwen_mode_1", "On (Manual)", "1")
+                    .item("id_hh_qwen_mode_2", "Auto (7B Idle / 1.5B Game)", "2");
+              },
+              "Automatic Zen 2 & PS5 Pro model switching", "2")
+        .text_field("id_hh_qwen_prompt", "Ask Qwen AI",
+                    "Enter prompt for local CPU inference", "basic_latin", "1",
+                    "256", "Ask anything...", std::nullopt, std::nullopt, "")
+        .button("id_hh_qwen_unload", "Unload Model Now",
+                "Free GDDR6 RAM immediately");
+    xml_buffer = page.build();
+  } else if (sub_id == "cheat_ai") {
+    ps5ui::Page page("id_hh_page_cheat_ai", "Cheat Engine KI");
+    page.label("id_hh_cheat_status",
+               std::string("Scanner: ") + HyperHEN_Toolbox_GetCheatStatus())
+        .list("id_hh_cheat_mode", "Engine Mode",
+              [](ps5ui::ListBuilder& L) {
+                L.item("id_hh_cheat_mode_0", "Off", "0")
+                    .item("id_hh_cheat_mode_1", "On", "1")
+                    .item("id_hh_cheat_mode_2", "Auto-Attach Game", "2");
+              },
+              "Safe-bounds process memory scanner", "2")
+        .list("id_hh_cheat_type", "Value Type",
+              [](ps5ui::ListBuilder& L) {
+                L.item("id_hh_cheat_type_0", "Int32", "0")
+                    .item("id_hh_cheat_type_1", "Int64", "1")
+                    .item("id_hh_cheat_type_2", "Float", "2");
+              },
+              "Target data type for memory search", "0")
+        .text_field("id_hh_cheat_val", "Search / Freeze Value",
+                    "Numeric value to scan or lock on CPU 15", "number", "1",
+                    "20", "100", std::nullopt, std::nullopt, "")
+        .button("id_hh_cheat_scan", "New Scan", "Scan active game process")
+        .button("id_hh_cheat_next", "Next Scan", "Filter previous results")
+        .toggle("id_hh_cheat_freeze", "Freeze Matches", false,
+                "Lock found addresses on background core")
+        .button("id_hh_cheat_export", "AI Analyze & Export JSON",
+                "Generate cheat file in /data/HyperHEN/cheats/");
+    xml_buffer = page.build();
+  } else if (sub_id == "daemon") {
+    ps5ui::Page page("id_hh_page_daemon", "Daemon Control & Terminal");
+    page.label("id_hh_daemon_status",
+               std::string("Daemon: ") + HyperHEN_Toolbox_GetDaemonStatus())
+        .list("id_hh_daemon_mode", "Power & Daemon Mode",
+              [](ps5ui::ListBuilder& L) {
+                L.item("id_hh_daemon_mode_0", "Disabled", "0")
+                    .item("id_hh_daemon_mode_1", "Active", "1")
+                    .item("id_hh_daemon_mode_2", "Standby (Smart Eco)", "2");
+              },
+              "CPU core 15 background scheduling policy", "2")
+        .text_field("id_hh_term_cmd", "Root Terminal Command",
+                    "Commands: help, status, root, pid, peek, poke, lua, ai",
+                    "basic_latin", "1", "256", "status", std::nullopt,
+                    std::nullopt, "status")
+        .label("id_hh_term_out",
+               std::string("Output: ") + HyperHEN_Toolbox_GetTerminalOutput());
+    xml_buffer = page.build();
+  } else if (sub_id == "audio") {
+    ps5ui::Page page("id_hh_page_audio", "Audio & MP3 Player");
+    page.label("id_hh_audio_status",
+               std::string("Player: ") + HyperHEN_Toolbox_GetAudioStatus())
+        .list("id_hh_audio_mode", "Playback Mode",
+              [](ps5ui::ListBuilder& L) {
+                L.item("id_hh_audio_mode_0", "Off", "0")
+                    .item("id_hh_audio_mode_1", "On", "1")
+                    .item("id_hh_audio_mode_2", "Auto (Pause in Game)", "2");
+              },
+              "Background SceAudioOut MP3 & stream engine", "1")
+        .button("id_hh_audio_scan", "Scan USB & /data/HyperHEN/music",
+                "Index MP3 tracks on /mnt/usb0..7")
+        .button("id_hh_audio_play_pause", "Play / Pause",
+                "Toggle current track playback")
+        .button("id_hh_audio_next", "Next Track", "Skip to next playlist item")
+        .list("id_hh_audio_route", "Audio Output Route",
+              [](ps5ui::ListBuilder& L) {
+                L.item("id_hh_audio_route_0", "TV / HDMI", "0")
+                    .item("id_hh_audio_route_1", "Headphones", "1")
+                    .item("id_hh_audio_route_2", "DualSense Speaker", "2");
+              },
+              "Hardware output target", "0");
+    xml_buffer = page.build();
+  } else if (sub_id == "led") {
+    ps5ui::Page page("id_hh_page_led", "LED Control");
+    page.list("id_hh_led_mode", "LED Controller Mode",
+              [](ps5ui::ListBuilder& L) {
+                L.item("id_hh_led_mode_0", "Off (Stock)", "0")
+                    .item("id_hh_led_mode_1", "On (Custom RGB)", "1")
+                    .item("id_hh_led_mode_2", "Auto (Thermal / Status)", "2");
+              },
+              "DualSense lightbar & console LED (PS5 Pro SMC safe)", "2")
+        .list("id_hh_led_preset", "Color Preset",
+              [](ps5ui::ListBuilder& L) {
+                L.item("id_hh_led_p0", "HyperHEN Cyan", "0")
+                    .item("id_hh_led_p1", "PS5 Electric Blue", "1")
+                    .item("id_hh_led_p2", "Neon Purple", "2")
+                    .item("id_hh_led_p3", "Emerald Green", "3")
+                    .item("id_hh_led_p4", "Solar Amber", "4")
+                    .item("id_hh_led_p5", "Crimson Red", "5")
+                    .item("id_hh_led_p6", "Pure White", "6")
+                    .item("id_hh_led_p7", "Stealth Dim", "7");
+              },
+              "Select RGB color profile", "0");
+    xml_buffer = page.build();
+  } else {
+    ps5ui::Page page("id_hh_page_xray", "X-Ray 3D HUD");
+    page.list("id_hh_xray_mode", "3D HUD Mode",
+              [](ps5ui::ListBuilder& L) {
+                L.item("id_hh_xray_mode_0", "Off", "0")
+                    .item("id_hh_xray_mode_1", "On (Always Visible)", "1")
+                    .item("id_hh_xray_mode_2", "Auto (Thermal Alert > 75C)", "2");
+              },
+              "Isometric 3D APU/GDDR6 thermal & trace overlay", "0")
+        .list("id_hh_xray_alpha", "HUD Opacity",
+              [](ps5ui::ListBuilder& L) {
+                L.item("id_hh_xray_a40", "40%", "40")
+                    .item("id_hh_xray_a70", "70%", "70")
+                    .item("id_hh_xray_a90", "90%", "90");
+              },
+              "Overlay transparency", "70")        .toggle("id_hh_xray_hide_game", "Auto-Hide In-Game / Apps", true,
+                "Disable X-Ray HUD completely while a game or app is running");
+
+    xml_buffer = page.build();
+  }
 }
