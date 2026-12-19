@@ -136,6 +136,40 @@ const char* HyperHEN_Toolbox_QwenGetActiveProfile(void) {
     if (p == AIProfile::INGAME_COMPACT) return "1.5B-InGame";
     return "Standby";
 }
+bool HyperHEN_Toolbox_QwenDownloadModel(int model_slot) {
+    if (model_slot < 0 || model_slot > 3) return false;
+    static const char* kFiles[4] = {
+        "qwen2.5-7b-instruct-q4_k_m.gguf",
+        "qwen2.5-7b-instruct-q6_k.gguf",
+        "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+        "qwen2.5-3b-instruct-q4_k_m.gguf"
+    };
+    static const char* kRepos[4] = {
+        "Qwen/Qwen2.5-7B-Instruct-GGUF",
+        "Qwen/Qwen2.5-7B-Instruct-GGUF",
+        "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+        "Qwen/Qwen2.5-3B-Instruct-GGUF"
+    };
+    std::string url = std::string("https://huggingface.co") + kRepos[model_slot] +
+                      "/resolve/main/" + kFiles[model_slot];
+    std::string dest = std::string("/data/HyperHEN/models/") + kFiles[model_slot];
+    DaemonTerminal::Instance().Execute("ai [Download queued] " + url + " -> " + dest);
+    QwenBrain::Instance().ForceReloadProfile();
+    return true;
+}
+
+void HyperHEN_Toolbox_VoiceCommand(const char* spoken_text) {
+    if (spoken_text) {
+        DaemonTerminal::Instance().ExecuteVoiceCommand(spoken_text);
+    }
+}
+
+const char* HyperHEN_Toolbox_VoiceGetReply(void) {
+    static thread_local std::string vbuf;
+    vbuf = DaemonTerminal::Instance().GetLastVoiceReply();
+    return vbuf.c_str();
+}
+
 
 // =========================================================================
 // 3. TOOLBOX MENU 2: CHEAT ENGINE AI
