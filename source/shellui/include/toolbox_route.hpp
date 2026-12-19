@@ -29,6 +29,7 @@ enum class Page : unsigned char {
   RemotePlay,
   DynamicPlugin,     /**< SDK-provided UI contribution page */
   PluginProgress,    /**< external plugin start/stop progress transition page */
+  HyperHenCppSub,
   SuperuserPass,      /**< recognized; still use original stream */
   RedirectOgDebug,    /**< og_debug.xml → debug_settings resource */
 };
@@ -56,6 +57,7 @@ struct RouteFlags {
   bool is_sprx = false;
   bool is_sprx_config = false;
   bool is_plugin_config = false;
+  bool is_hyperhen_cpp_sub = false;
   bool is_su_menu = false;
   bool is_debug_settings = false;
   bool is_cheats = false;
@@ -82,7 +84,11 @@ constexpr bool restores_parent_on_pop(Page page) {
          page == Page::PluginConfig ||
          page == Page::SprxConfig ||
          page == Page::DynamicPlugin ||
-         page == Page::PluginProgress;
+         page == Page::PluginProgress ||  
+         page == Page::HyperHenCppSub;
+
+
+    
 }
 
 /** Fixed Legacy resource paths (Sony Settings.Plugins module name is fixed). */
@@ -255,6 +261,13 @@ inline bool parse_overlay_metric_resource(std::string_view resource,
 
 inline std::string overlay_metric_xml(std::string_view id) {
   return std::string(kOverlayMetricXmlPrefix) + std::string(id) + ".xml";
+}
+inline bool parse_hyperhen_cpp_resource(std::string_view resource,
+                                        std::string *out_id) {
+  std::string_view relative;
+  if (!settings_plugins_relative(resource, &relative))
+    return false;
+  return parse_prefixed_xml(relative, "hh_", out_id);
 }
 
 } // namespace toolbox

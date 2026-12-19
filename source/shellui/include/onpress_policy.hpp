@@ -24,6 +24,8 @@ enum class OnPressDomain : unsigned char {
   Progress,
   RemotePlay,
   DynamicPlugin,
+  HyperHenCppSub,
+
 };
 
 /**
@@ -61,10 +63,16 @@ constexpr OnPressDomain onpress_domain_for_page(Page page) {
     return OnPressDomain::RemotePlay;
   case Page::DynamicPlugin:
     return OnPressDomain::DynamicPlugin;
-  case Page::None:
+      case Page::HyperHenCppSub:
+    return OnPressDomain::HyperHenCppSub;
+      case Page::None:
   case Page::SuperuserPass:
   case Page::RedirectOgDebug:
     return OnPressDomain::PassThrough;
+
+  case Page::SuperuserPass:
+  case Page::RedirectOgDebug:
+  
   }
   return OnPressDomain::PassThrough;
 }
