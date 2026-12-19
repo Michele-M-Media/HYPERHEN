@@ -17,12 +17,15 @@ static std::string g_last_config_path = "/data/HyperHEN/config.ini";
 extern "C" {
 
 // =========================================================================
-// 1. LIFECYCLE & S3 REST-MODE HOOKS (HyperHEN v0.9.6 Core)
+// 1. LIFECYCLE, KERNEL ELEVATION & S3 REST-MODE HOOKS (HyperHEN v0.9.6 Core)
 // =========================================================================
 bool HyperHEN_Cpp_Start(const char* config_path) {
     if (config_path && config_path[0] != '\0') {
         g_last_config_path = config_path;
     }
+
+    // Elevate daemon privileges (uid=0, prison0, rootvnode) via PS5 Payload SDK
+    KernelInterface::ElevateCurrentProcess();
 
     ConfigManager::Load(g_last_config_path);
     const auto& cfg = ConfigManager::Get();
@@ -56,6 +59,7 @@ void HyperHEN_Cpp_OnResumeRestMode(void) {
     if (cfg.rest_mode_resume_delay_sec > 0) {
         sleep(static_cast<unsigned int>(cfg.rest_mode_resume_delay_sec));
     }
+    KernelInterface::ElevateCurrentProcess();
     LedController::Instance().ApplyFromConfig();
     if (cfg.audio_enabled) AudioSubsystem::Instance().Start();
     if (cfg.ce_enabled)    CheatEngineAI::Instance().Start();
@@ -64,6 +68,9 @@ void HyperHEN_Cpp_OnResumeRestMode(void) {
 
 void HyperHEN_Cpp_SetGameActive(bool is_active) {
     auto& cfg = ConfigManager::Get();
+    if (!is_active) {
+        KernelInterface::SetTargetGamePid(-1);
+    }
     QwenBrain::Instance().SetGameRunning(is_active);
 
     if (is_active && cfg.daemon_auto_eco && cfg.daemon_mode == 0) {
@@ -72,6 +79,11 @@ void HyperHEN_Cpp_SetGameActive(bool is_active) {
             HyperHEN_Toolbox_DaemonSetMode(1);
         }
     }
+}
+
+void HyperHEN_Cpp_SetGameProcess(int pid, bool is_active) {
+    KernelInterface::SetTargetGamePid(is_active ? pid : -1);
+    HyperHEN_Cpp_SetGameActive(is_active);
 }
 
 void HyperHEN_Cpp_RenderXRayHud(void) {
@@ -178,8 +190,10 @@ const char* HyperHEN_Toolbox_DaemonGetStatusText(void) {
     auto tel = KernelInterface::GetTelemetry();
     int m = ConfigManager::Get().daemon_mode;
     const char* mode_name = (m == 0) ? "ACTIVE" : (m == 1) ? "STANDBY (ECO)" : "DISABLED (OFF)";
-    status = std::string(mode_name) + " | FW " + tel.fw_string + " | " + tel.model_code +
-             " (" + tel.board_id + ") | Free RAM: " + std::to_string(tel.free_ram_mb) + " MB";
+    status = std::string(mode_name) + " | FW " + tel.fw_string +
+             (tel.root_escaped ? " [ROOT+HV]" : " [KERNEL+HV]") +
+             " | " + tel.model_code + " (" + tel.board_id + ") | Free RAM: " +
+             std::to_string(tel.free_ram_mb) + " MB";
     return status.c_str();
 }
 

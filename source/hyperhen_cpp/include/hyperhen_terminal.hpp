@@ -28,15 +28,24 @@ public:
         iss >> cmd;
 
         if (cmd == "help") {
-            AppendLine("Commands: status | peek <hex_addr> | poke <hex_addr> <hex_val> | inject_hex <hex_addr> <bytes> | lua <code...> | ai <prompt>");
+            AppendLine("Commands: status | root | pid <id> | peek <hex> | poke <hex> <val> | inject_hex <addr> <bytes> | lua <code> | ai <prompt>");
         } else if (cmd == "status") {
             auto tel = KernelInterface::GetTelemetry();
-            char buf[192];
-            std::snprintf(buf, sizeof(buf), "FW %s [%s] | %s (%s) | SoC: %.1f C | Free RAM: %llu MB",
+            char buf[220];
+            std::snprintf(buf, sizeof(buf), "FW %s [%s | %s] | %s (%s) | Target PID: %d | SoC: %.1f C | Free RAM: %llu MB",
                           tel.fw_string, tel.hv_xom_disabled ? "Kernel+HV" : "Kernel",
-                          tel.model_code, tel.board_id, tel.soc_temp_c,
+                          tel.root_escaped ? "uid=0" : "sandbox",
+                          tel.model_code, tel.board_id, tel.active_game_pid, tel.soc_temp_c,
                           static_cast<unsigned long long>(tel.free_ram_mb));
             AppendLine(buf);
+        } else if (cmd == "root") {
+            bool ok = KernelInterface::ElevateSelfToRoot();
+            AppendLine(ok ? "[ROOT OK] uid=0 | prison0 | rootvnode active." : "[ROOT WARN] Could not elevate process.");
+        } else if (cmd == "pid") {
+            int pid = -1;
+            iss >> pid;
+            KernelInterface::SetTargetGamePid(pid);
+            AppendLine("[TARGET PID] Active game process PID set to " + std::to_string(pid));
         } else if (cmd == "peek") {
             std::string addr_str;
             iss >> addr_str;
@@ -48,7 +57,7 @@ public:
                               static_cast<unsigned long long>(addr), static_cast<unsigned long long>(val));
                 AppendLine(buf);
             } else {
-                AppendLine("[ERROR] Invalid or unmapped address.");
+                AppendLine("[ERROR] Invalid/unmapped address or missing target PID.");
             }
         } else if (cmd == "poke") {
             std::string addr_str, val_str;
@@ -61,7 +70,7 @@ public:
                               static_cast<unsigned long long>(addr), static_cast<unsigned long long>(val));
                 AppendLine(buf);
             } else {
-                AppendLine("[ERROR] Write blocked by Safe-Bounds guard.");
+                AppendLine("[ERROR] Write blocked by Safe-Bounds guard or missing PID.");
             }
         } else if (cmd == "inject_hex") {
             std::string addr_str, hex_bytes;
@@ -71,7 +80,7 @@ public:
             if (!bytes.empty() && KernelInterface::SafeWriteMemory(-1, addr, bytes.data(), bytes.size())) {
                 AppendLine("[INJECT OK] Injected " + std::to_string(bytes.size()) + " bytes.");
             } else {
-                AppendLine("[ERROR] Invalid hex payload or target address.");
+                AppendLine("[ERROR] Invalid hex payload, target address, or missing PID.");
             }
         } else if (cmd == "lua") {
             if (!ConfigManager::Get().lua_sandbox_enabled) {

@@ -16,6 +16,7 @@ void HyperHEN_Cpp_Stop(void);
 void HyperHEN_Cpp_OnEnterRestMode(void);
 void HyperHEN_Cpp_OnResumeRestMode(void);
 void HyperHEN_Cpp_SetGameActive(bool is_active);
+void HyperHEN_Cpp_SetGameProcess(int pid, bool is_active);
 void HyperHEN_Cpp_RenderXRayHud(void);
 bool HyperHEN_Toolbox_SaveConfig(void);
 
