@@ -8,6 +8,7 @@
 #include "hyperhen_led.hpp"
 #include "hyperhen_xray_hud.hpp"
 #include <fstream>
+#include <filesystem>
 #include <unistd.h>
 
 using namespace hyperhen;
@@ -26,6 +27,13 @@ bool HyperHEN_Cpp_Start(const char* config_path) {
 
     // Elevate daemon privileges (uid=0, prison0, rootvnode) via PS5 Payload SDK
     KernelInterface::ElevateCurrentProcess();
+  std::error_code fs_ec;
+  std::filesystem::create_directories("/data/HyperHEN/cheats", fs_ec);
+  std::filesystem::create_directories("/data/HyperHEN/music", fs_ec);
+  std::filesystem::create_directories("/data/HyperHEN/models", fs_ec);
+  if (!std::filesystem::exists(g_last_config_path, fs_ec)) {
+    HyperHEN_Toolbox_SaveConfig();
+  }
 
     ConfigManager::Load(g_last_config_path);
     const auto& cfg = ConfigManager::Get();
