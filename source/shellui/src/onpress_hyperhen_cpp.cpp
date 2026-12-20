@@ -7,6 +7,9 @@
 
 namespace {
 
+int g_last_cheat_type = 0;
+std::string g_last_cheat_val = "100";
+
 int parse_int_or(const std::string& val, int fallback) {
     if (val.empty())
         return fallback;
@@ -19,93 +22,171 @@ OnPressResult handle_hh_press(OnPressContext& ctx) {
     const std::string& id = ctx.id;
     const std::string& val = ctx.value;
 
-    // 1. Qwen AI Assistant
+    // 1. Qwen AI Assistant + Voice Bridge + Model Downloader (v0.9.7)
     if (id == "id_hh_qwen_mode") {
-        HyperHEN_Toolbox_SetQwenMode(parse_int_or(val, 2));
+        const int mode = parse_int_or(val, 2);
+        HyperHEN_Toolbox_QwenSetEnabled(mode != 0);
+        HyperHEN_Toolbox_QwenSetAutoMode(mode == 2);
+        HyperHEN_Toolbox_SaveConfig();
         ctx.dirty = true;
         return OnPressResult::Consumed;
     }
     if (id == "id_hh_qwen_prompt") {
         if (!val.empty())
-            HyperHEN_Toolbox_AskQwen(val.c_str());
+            HyperHEN_Toolbox_QwenAsk(val.c_str());
+        ctx.dirty = true;
+        return OnPressResult::Consumed;
+    }
+    if (id == "id_hh_qwen_voice") {
+        if (!val.empty())
+            HyperHEN_Toolbox_VoiceCommand(val.c_str());
+        ctx.dirty = true;
+        return OnPressResult::Consumed;
+    }
+    if (id == "id_hh_qwen_dl_7b") {
+        HyperHEN_Toolbox_QwenDownloadModel(0);
+        ctx.dirty = true;
+        return OnPressResult::Consumed;
+    }
+    if (id == "id_hh_qwen_dl_7b_pro") {
+        HyperHEN_Toolbox_QwenDownloadModel(1);
+        ctx.dirty = true;
+        return OnPressResult::Consumed;
+    }
+    if (id == "id_hh_qwen_dl_15b") {
+        HyperHEN_Toolbox_QwenDownloadModel(2);
+        ctx.dirty = true;
+        return OnPressResult::Consumed;
+    }
+    if (id == "id_hh_qwen_dl_3b_pro") {
+        HyperHEN_Toolbox_QwenDownloadModel(3);
+        ctx.dirty = true;
+        return OnPressResult::Consumed;
+    }
+    if (id == "id_hh_qwen_unload") {
+        HyperHEN_Toolbox_QwenSetEnabled(false);
         ctx.dirty = true;
         return OnPressResult::Consumed;
     }
 
-    // 2. Cheat Engine KI
+    // 2. Cheat Engine KI + Live Autopilot (v0.9.7)
     if (id == "id_hh_cheat_mode") {
-        HyperHEN_Toolbox_SetCheatAiMode(parse_int_or(val, 2));
+        const int mode = parse_int_or(val, 2);
+        HyperHEN_Toolbox_CheatSetEnabled(mode != 0);
+        HyperHEN_Toolbox_CheatSetAiAuto(mode == 2);
+        HyperHEN_Toolbox_SaveConfig();
+        ctx.dirty = true;
+        return OnPressResult::Consumed;
+    }
+    if (id == "id_hh_cheat_autopilot") {
+        if (!val.empty())
+            HyperHEN_Toolbox_CheatAutopilot(val.c_str());
+        ctx.dirty = true;
+        return OnPressResult::Consumed;
+    }
+    if (id == "id_hh_cheat_type") {
+        g_last_cheat_type = parse_int_or(val, 0);
+        ctx.dirty = true;
+        return OnPressResult::Consumed;
+    }
+    if (id == "id_hh_cheat_val") {
+        if (!val.empty())
+            g_last_cheat_val = val;
         ctx.dirty = true;
         return OnPressResult::Consumed;
     }
     if (id == "id_hh_cheat_scan") {
-        HyperHEN_Toolbox_RunCheatScan(0, parse_int_or(val, 0));
+        HyperHEN_Toolbox_CheatClearAll();
+        HyperHEN_Toolbox_CheatScan(g_last_cheat_type, 0, g_last_cheat_val.c_str());
+        ctx.dirty = true;
+        return OnPressResult::Consumed;
+    }
+    if (id == "id_hh_cheat_next") {
+        HyperHEN_Toolbox_CheatScan(g_last_cheat_type, 0, g_last_cheat_val.c_str());
+        ctx.dirty = true;
+        return OnPressResult::Consumed;
+    }
+    if (id == "id_hh_cheat_freeze") {
+        const bool freeze = (val == "1" || val == "true");
+        HyperHEN_Toolbox_CheatWriteAndFreeze(0, g_last_cheat_val.c_str(), freeze);
         ctx.dirty = true;
         return OnPressResult::Consumed;
     }
     if (id == "id_hh_cheat_export") {
-        HyperHEN_Toolbox_ExportCheats();
+        HyperHEN_Toolbox_CheatAskAi("Analyze current memory matches and generate cheat table");
+        HyperHEN_Toolbox_CheatSaveTable("CUSA00000");
         ctx.dirty = true;
         return OnPressResult::Consumed;
     }
 
     // 3. Daemon Control & Terminal
     if (id == "id_hh_daemon_mode") {
-        HyperHEN_Toolbox_SetDaemonMode(parse_int_or(val, 1));
+        const int mode = parse_int_or(val, 2);
+        HyperHEN_Toolbox_DaemonSetMode(mode);
+        HyperHEN_Toolbox_DaemonSetAutoEco(mode == 2);
+        HyperHEN_Toolbox_SaveConfig();
         ctx.dirty = true;
         return OnPressResult::Consumed;
     }
     if (id == "id_hh_term_cmd") {
-        if (!val.empty()) {
-            char out_buf[512] = {};
-            HyperHEN_Toolbox_ExecTerminal(val.c_str(), out_buf, sizeof(out_buf));
-        }
+        if (!val.empty())
+            HyperHEN_Toolbox_TerminalExec(val.c_str());
         ctx.dirty = true;
         return OnPressResult::Consumed;
     }
 
     // 4. Audio & MP3 Player
     if (id == "id_hh_audio_mode") {
-        HyperHEN_Toolbox_SetAudioMode(parse_int_or(val, 2));
+        const int mode = parse_int_or(val, 1);
+        HyperHEN_Toolbox_AudioSetEnabled(mode != 0);
+        HyperHEN_Toolbox_AudioSetAutoMode(mode == 2);
+        HyperHEN_Toolbox_SaveConfig();
         ctx.dirty = true;
         return OnPressResult::Consumed;
     }
-    if (id == "id_hh_audio_play") {
-        HyperHEN_Toolbox_AudioCommand(1, nullptr);
+    if (id == "id_hh_audio_scan") {
+        HyperHEN_Toolbox_AudioScanUsb();
         ctx.dirty = true;
         return OnPressResult::Consumed;
     }
-    if (id == "id_hh_audio_stop") {
-        HyperHEN_Toolbox_AudioCommand(0, nullptr);
+    if (id == "id_hh_audio_play_pause") {
+        HyperHEN_Toolbox_AudioPlayPause();
         ctx.dirty = true;
         return OnPressResult::Consumed;
     }
     if (id == "id_hh_audio_next") {
-        HyperHEN_Toolbox_AudioCommand(2, nullptr);
+        HyperHEN_Toolbox_AudioNextTrack();
         ctx.dirty = true;
         return OnPressResult::Consumed;
     }
     if (id == "id_hh_audio_route") {
-        HyperHEN_Toolbox_SetAudioRoute(parse_int_or(val, 0));
+        HyperHEN_Toolbox_AudioSetRoute(parse_int_or(val, 0));
+        HyperHEN_Toolbox_SaveConfig();
         ctx.dirty = true;
         return OnPressResult::Consumed;
     }
 
     // 5. LED Control
     if (id == "id_hh_led_mode") {
-        HyperHEN_Toolbox_SetLedMode(parse_int_or(val, 2));
+        const int mode = parse_int_or(val, 2);
+        HyperHEN_Toolbox_LedSetEnabled(mode != 0);
+        HyperHEN_Toolbox_LedSetAutoSync(mode == 2);
+        HyperHEN_Toolbox_SaveConfig();
         ctx.dirty = true;
         return OnPressResult::Consumed;
     }
     if (id == "id_hh_led_preset") {
-        HyperHEN_Toolbox_SetLedPreset(parse_int_or(val, 0));
+        HyperHEN_Toolbox_LedApplyPreset(parse_int_or(val, 0));
+        HyperHEN_Toolbox_SaveConfig();
         ctx.dirty = true;
         return OnPressResult::Consumed;
     }
 
     // 6. X-Ray 3D HUD
     if (id == "id_hh_xray_mode") {
-        HyperHEN_Toolbox_SetXRayMode(parse_int_or(val, 2));
+        const int mode = parse_int_or(val, 0);
+        HyperHEN_Toolbox_ToggleXRayHud(mode != 0);
+        HyperHEN_Toolbox_SaveConfig();
         ctx.dirty = true;
         return OnPressResult::Consumed;
     }
