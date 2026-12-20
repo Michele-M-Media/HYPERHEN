@@ -49,7 +49,6 @@ public:
             lower.find("undo") != std::string::npos || lower.find("restore") != std::string::npos ||
             lower.find("rückgängig") != std::string::npos || lower.find("rueckgaengig") != std::string::npos ||
             lower.find("zurück") != std::string::npos || lower.find("save") != std::string::npos ||
-            lower.find("zurück") != std::string::npos || lower.find("save") != std::string::npos ||
             lower.find("toggle") != std::string::npos || lower.find("umschalten") != std::string::npos ||
             lower.find("speicher") != std::string::npos) {
 
