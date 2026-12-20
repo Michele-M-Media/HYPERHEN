@@ -51,8 +51,6 @@ public:
             lower.find("zurück") != std::string::npos || lower.find("save") != std::string::npos ||
             lower.find("toggle") != std::string::npos || lower.find("umschalten") != std::string::npos ||
             lower.find("speicher") != std::string::npos) {
-
-            lower.find("speicher") != std::string::npos) {
             QwenBrain::Instance().PreferCompactGameModel(true);
             reply = CheatEngineAI::Instance().ExecuteAutopilotCommand(spoken_text);
         } else if (lower.find("musik") != std::string::npos || lower.find("music") != std::string::npos ||
