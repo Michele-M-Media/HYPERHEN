@@ -29,6 +29,11 @@ public:
             return "[Voice] DualSense Voice-Bridge is disabled in config.";
         }
 
+        const bool game_running = (KernelInterface::GetTelemetry().active_game_pid > 0);
+        if (game_running) {
+            QwenBrain::Instance().PreferCompactGameModel(true);
+        }
+
         std::string lower;
         lower.reserve(spoken_text.size());
         for (char c : spoken_text) {
@@ -40,7 +45,12 @@ public:
             lower.find("munition") != std::string::npos || lower.find("health") != std::string::npos ||
             lower.find("money") != std::string::npos || lower.find("ammo") != std::string::npos ||
             lower.find("god") != std::string::npos || lower.find("cheat") != std::string::npos ||
-            lower.find("freeze") != std::string::npos || lower.find("unendlich") != std::string::npos) {
+            lower.find("freeze") != std::string::npos || lower.find("unendlich") != std::string::npos ||
+            lower.find("undo") != std::string::npos || lower.find("restore") != std::string::npos ||
+            lower.find("rückgängig") != std::string::npos || lower.find("rueckgaengig") != std::string::npos ||
+            lower.find("zurück") != std::string::npos || lower.find("save") != std::string::npos ||
+            lower.find("speicher") != std::string::npos) {
+            QwenBrain::Instance().PreferCompactGameModel(true);
             reply = CheatEngineAI::Instance().ExecuteAutopilotCommand(spoken_text);
         } else if (lower.find("musik") != std::string::npos || lower.find("music") != std::string::npos ||
                    lower.find("mp3") != std::string::npos) {
@@ -81,6 +91,9 @@ public:
                           tel.model_code, tel.soc_temp_c, static_cast<unsigned long long>(tel.free_ram_mb));
             reply = buf;
         } else {
+            if (!game_running) {
+                QwenBrain::Instance().PreferCompactGameModel(false);
+            }
             QwenBrain::Instance().SubmitPrompt(spoken_text);
             reply = "[Voice -> Qwen AI] Prompt sent: " + spoken_text;
         }
@@ -114,6 +127,7 @@ public:
             if (cmd == "voice") {
                 ExecuteVoiceCommand(rest);
             } else {
+                QwenBrain::Instance().PreferCompactGameModel(true);
                 std::string res = CheatEngineAI::Instance().ExecuteAutopilotCommand(rest);
                 std::lock_guard<std::mutex> lock(mtx_);
                 AppendLine("> " + raw_cmd);
@@ -143,6 +157,7 @@ public:
             int pid = -1;
             iss >> pid;
             KernelInterface::SetTargetGamePid(pid);
+            QwenBrain::Instance().SetGameRunning(pid > 0);
             AppendLine("[TARGET PID] Active game process PID set to " + std::to_string(pid));
         } else if (cmd == "peek") {
             std::string addr_str;
@@ -162,23 +177,23 @@ public:
             iss >> addr_str >> val_str;
             uint64_t addr = std::strtoull(addr_str.c_str(), nullptr, 16);
             uint64_t val  = std::strtoull(val_str.c_str(), nullptr, 16);
-            if (KernelInterface::SafeWriteMemory(-1, addr, &val, sizeof(val))) {
+            if (KernelInterface::GuardUserWrite(-1, addr, &val, sizeof(val))) {
                 char buf[96];
                 std::snprintf(buf, sizeof(buf), "[POKE OK] 0x%llX <= 0x%llX",
                               static_cast<unsigned long long>(addr), static_cast<unsigned long long>(val));
                 AppendLine(buf);
             } else {
-                AppendLine("[ERROR] Write blocked by Safe-Bounds guard or missing PID.");
+                AppendLine("[ERROR] Write blocked by Userland-Memory-Guard or missing PID.");
             }
         } else if (cmd == "inject_hex") {
             std::string addr_str, hex_bytes;
             iss >> addr_str >> hex_bytes;
             uint64_t addr = std::strtoull(addr_str.c_str(), nullptr, 16);
             std::vector<uint8_t> bytes = ParseHexBytes(hex_bytes);
-            if (!bytes.empty() && KernelInterface::SafeWriteMemory(-1, addr, bytes.data(), bytes.size())) {
+            if (!bytes.empty() && KernelInterface::GuardUserWrite(-1, addr, bytes.data(), bytes.size())) {
                 AppendLine("[INJECT OK] Injected " + std::to_string(bytes.size()) + " bytes.");
             } else {
-                AppendLine("[ERROR] Invalid hex payload, target address, or missing PID.");
+                AppendLine("[ERROR] Invalid hex payload, blocked by Memory-Guard, or missing PID.");
             }
         } else if (cmd == "lua") {
             if (!ConfigManager::Get().lua_sandbox_enabled) {
@@ -191,6 +206,9 @@ public:
         } else if (cmd == "ai") {
             std::string q;
             std::getline(iss, q);
+            if (KernelInterface::GetTelemetry().active_game_pid > 0) {
+                QwenBrain::Instance().PreferCompactGameModel(true);
+            }
             QwenBrain::Instance().SubmitPrompt(q);
             AppendLine("[AI] Prompt dispatched to Qwen worker...");
         } else {
