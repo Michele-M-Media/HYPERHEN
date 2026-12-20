@@ -122,10 +122,13 @@ public:
         std::string cmd;
         iss >> cmd;
 
-        if (cmd == "voice" || cmd == "autopilot") {
+            if (cmd == "voice" || cmd == "autopilot") {
             std::string rest;
             std::getline(iss, rest);
             size_t first = rest.find_first_not_of(" \t");
+            if (first != std::string::npos) rest = rest.substr(first);
+
+       
         } else if (lower.find("crash") != std::string::npos || lower.find("fehler") != std::string::npos ||
                    lower.find("diagnose") != std::string::npos || lower.find("log") != std::string::npos) {
             reply = DiagnosticsAnalyzer::AnalyzeCrashLogs();
