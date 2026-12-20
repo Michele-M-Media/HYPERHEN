@@ -77,6 +77,14 @@ public:
         }
     }
 
+    void PreferCompactGameModel(bool force_compact) {
+        bool prev = force_compact_voice_.exchange(force_compact);
+        if (prev != force_compact) {
+            profile_dirty_.store(true);
+            cv_.notify_one();
+        }
+    }
+
     void ForceReloadProfile() {
         profile_dirty_.store(true);
         cv_.notify_one();
@@ -130,6 +138,29 @@ private:
         return sz > 0 && sz <= max_bytes;
     }
 
+    static std::string PickIdleModelPath(const HyperConfig& cfg, bool is_pro) {
+        if (is_pro) {
+            std::string pro = ConfigManager::ResolveModelPath(cfg.qwen_model_idle_pro, "qwen2.5-7b-instruct-q6_k.gguf");
+            struct stat st{};
+            if (stat(pro.c_str(), &st) == 0 && st.st_size > 0) return pro;
+            std::string pro_q5 = ConfigManager::ResolveModelPath("", "qwen2.5-7b-instruct-q5_k_m.gguf");
+            if (stat(pro_q5.c_str(), &st) == 0 && st.st_size > 0) return pro_q5;
+        }
+        return ConfigManager::ResolveModelPath(cfg.qwen_model_idle, "qwen2.5-7b-instruct-q4_k_m.gguf");
+    }
+
+    static std::string PickIngameModelPath(const HyperConfig& cfg, bool is_pro) {
+        struct stat st{};
+        if (is_pro) {
+            std::string pro3b = ConfigManager::ResolveModelPath(cfg.qwen_model_ingame_pro, "qwen2.5-3b-instruct-q4_k_m.gguf");
+            if (stat(pro3b.c_str(), &st) == 0 && st.st_size > 0) return pro3b;
+        }
+        std::string m15 = ConfigManager::ResolveModelPath(cfg.qwen_model_ingame, "qwen2.5-1.5b-instruct-q4_k_m.gguf");
+        if (stat(m15.c_str(), &st) == 0 && st.st_size > 0) return m15;
+        // Fallback to v0.9.5 default 0.5B model under /data/Hyper/models/ if present
+        return ConfigManager::ResolveModelPath("", "qwen2.5-0.5b-instruct-q4_k_m.gguf");
+    }
+
     void UnloadCurrentModel() {
         if (ctx_ != nullptr) {
             llama_free(ctx_);
@@ -152,7 +183,9 @@ private:
             return;
         }
 
-        AIProfile target = (cfg.qwen_auto_switch && !game_active_.load())
+        // Never allow heavy 7B idle models while a game is running or compact voice mode is active
+        const bool in_game_or_voice = game_active_.load() || (tel.active_game_pid > 0) || force_compact_voice_.load();
+        AIProfile target = (cfg.qwen_auto_switch && !in_game_or_voice)
                            ? AIProfile::IDLE_LARGE
                            : AIProfile::INGAME_COMPACT;
 
@@ -160,10 +193,14 @@ private:
             target == AIProfile::INGAME_COMPACT ? ZenThreadRole::QWEN_INGAME : ZenThreadRole::QWEN_IDLE_BURST
         );
 
+        const int effective_max_gb = tel.is_ps5_pro ? std::max(cfg.max_idle_model_gb, 7) : cfg.max_idle_model_gb;
+        const uint64_t max_bytes = Zen2Optimizer::GetMaxIdleModelBytes(effective_max_gb);
+        const std::string idle_path = PickIdleModelPath(cfg, tel.is_ps5_pro);
+        const std::string ingame_path = PickIngameModelPath(cfg, tel.is_ps5_pro);
+
         uint64_t idle_size_mb = 0;
-        const uint64_t max_bytes = Zen2Optimizer::GetMaxIdleModelBytes(cfg.max_idle_model_gb);
         if (target == AIProfile::IDLE_LARGE) {
-            if (!FileExistsAndUnderLimit(cfg.qwen_model_idle, max_bytes, idle_size_mb) ||
+            if (!FileExistsAndUnderLimit(idle_path, max_bytes, idle_size_mb) ||
                 (tel.free_ram_mb < idle_size_mb + static_cast<uint64_t>(cfg.min_free_ram_mb))) {
                 target = AIProfile::INGAME_COMPACT;
             }
@@ -177,13 +214,16 @@ private:
         profile_dirty_.store(false);
         UnloadCurrentModel();
 
-        std::string target_path = (target == AIProfile::IDLE_LARGE)
-                                  ? cfg.qwen_model_idle
-                                  : cfg.qwen_model_ingame;
+        const std::string target_path = (target == AIProfile::IDLE_LARGE) ? idle_path : ingame_path;
 
-        uint64_t dummy_mb = 0;
-        if (!FileExistsAndUnderLimit(target_path, max_bytes, dummy_mb)) {
-            SetResponse("[Qwen] No valid GGUF model found under /data/HyperHEN/models/.");
+        uint64_t model_mb = 0;
+        if (!FileExistsAndUnderLimit(target_path, max_bytes, model_mb)) {
+            SetResponse("[Qwen] No GGUF model found in /data/HyperHEN/models/ or /data/Hyper/models/.");
+            return;
+        }
+
+        if (tel.free_ram_mb < model_mb + static_cast<uint64_t>(cfg.min_free_ram_mb)) {
+            SetResponse("[Qwen] Insufficient free RAM to load model safely.");
             return;
         }
 
@@ -229,7 +269,7 @@ private:
 
         const llama_vocab* vocab = llama_model_get_vocab(model_);
         std::string formatted =
-            "<|im_start|>system\nYou are the HyperHEN v0.9.6 PS5 assistant. Be concise and helpful.<|im_end|>\n"
+            "<|im_start|>system\nYou are the HyperHEN v0.9.7 PS5 assistant. Be concise and helpful.<|im_end|>\n"
             "<|im_start|>user\n" + user_prompt + "<|im_end|>\n"
             "<|im_start|>assistant\n";
 
@@ -327,6 +367,7 @@ private:
     std::atomic<bool> running_{false};
     std::atomic<bool> suspended_for_rest_{false};
     std::atomic<bool> game_active_{false};
+    std::atomic<bool> force_compact_voice_{false};
     std::atomic<bool> profile_dirty_{true};
     std::atomic<bool> generating_{false};
     std::atomic<AIProfile> current_profile_{AIProfile::NONE};
@@ -340,7 +381,7 @@ private:
     std::queue<std::string> prompt_queue_;
 
     std::mutex resp_mtx_;
-    std::string last_response_ = "Qwen v0.9.6 ready (Zen 2 Optimized).";
+    std::string last_response_ = "Qwen v0.9.7 ready (Dual-Path + PS5 Pro Optimized).";
 };
 
 } // namespace hyperhen

@@ -885,7 +885,6 @@ void append_toolbox_preferences_group(ps5ui::Group& g) {
             toolbox_i18n::tr("cheats.repo.mirror.sub"),
             toolbox_val("id_cheats_mirror"));
 }
-
 void append_toolbox_hyper_group(ps5ui::Group& h) {
   // The catalog is ordered by parameter count, then Q4/Q5 precision.
   // Building this page performs no IPC, model reads or hash validation.
@@ -1143,29 +1142,27 @@ void generate_toolbox_xml(std::string& new_xml) {
           [](ps5ui::Group& g) { append_toolbox_debug_group(g); },
           toolbox_i18n::tr("group.debug.sub"), kIconDebug,
           "id_app_jailbreak_enabled")
-          .group(
-          "id_group_hyperhen_cpp", "HyperHEN v0.9.6 Subsystems",
+      .group(
+          "id_group_hyperhen_cpp", toolbox_i18n::tr("hh.group.title"),
           [](ps5ui::Group& g) {
-            g.link("id_hh_link_qwen", "Qwen AI Assistant", "hh_qwen.xml",
-                   "Local llama.cpp LLM (7B Idle / 1.5B In-Game)", kIconDebug)
-                .link("id_hh_link_cheat_ai", "Cheat Engine KI",
-                      "hh_cheat_ai.xml",
-                      "Memory scanner, freeze & AI offset analysis",
-                      kIconCheats)
-                .link("id_hh_link_daemon", "Daemon Control & Terminal",
-                      "hh_daemon.xml",
-                      "Smart Eco standby & interactive root console",
-                      kIconSettings)
-                .link("id_hh_link_audio", "Audio & MP3 Player", "hh_audio.xml",
-                      "USB MP3 playback, web radio & 3-band EQ", kIconOverlay)
-                .link("id_hh_link_led", "LED Control", "hh_led.xml",
-                      "DualSense lightbar & PS5 console RGB LED", kIconMonitor)
-                .link("id_hh_link_xray", "X-Ray 3D HUD", "hh_xray.xml",
-                      "Isometric 3D APU/RAM thermal & load overlay",
+            g.link("id_hh_link_qwen", toolbox_i18n::tr("hh.qwen.title"),
+                   "hh_qwen.xml", toolbox_i18n::tr("hh.qwen.sub"), kIconDebug)
+                .link("id_hh_link_cheat_ai",
+                      toolbox_i18n::tr("hh.cheat.title"), "hh_cheat_ai.xml",
+                      toolbox_i18n::tr("hh.cheat.sub"), kIconCheats)
+                .link("id_hh_link_daemon",
+                      toolbox_i18n::tr("hh.daemon.title"), "hh_daemon.xml",
+                      toolbox_i18n::tr("hh.daemon.sub"), kIconSettings)
+                .link("id_hh_link_audio", toolbox_i18n::tr("hh.audio.title"),
+                      "hh_audio.xml", toolbox_i18n::tr("hh.audio.sub"),
+                      kIconOverlay)
+                .link("id_hh_link_led", toolbox_i18n::tr("hh.led.title"),
+                      "hh_led.xml", toolbox_i18n::tr("hh.led.sub"), kIconMonitor)
+                .link("id_hh_link_xray", toolbox_i18n::tr("hh.xray.title"),
+                      "hh_xray.xml", toolbox_i18n::tr("hh.xray.sub"),
                       kIconOverlay);
           },
-          "Native C++20 Zen 2 & PS5 Pro modules", kIconHyperHen,
-          "id_hh_link_qwen")
+          toolbox_i18n::tr("hh.group.sub"), kIconHyperHen, "id_hh_link_qwen")
       .group(
           "id_hyperhen_credit_options", toolbox_i18n::tr("group.about"),
           [](ps5ui::Group& g) { append_toolbox_about_group(g); },
@@ -1174,105 +1171,137 @@ void generate_toolbox_xml(std::string& new_xml) {
 
   new_xml = page.build();
 }
+
 void generate_hyperhen_cpp_sub_xml(std::string& xml_buffer,
                                    const std::string& sub_id) {
   if (sub_id == "qwen") {
-    ps5ui::Page page("id_hh_page_qwen", "Qwen AI Assistant");
+    const char* profile = HyperHEN_Toolbox_QwenGetActiveProfile();
+    const char* qwen_reply = HyperHEN_Toolbox_QwenGetReply();
+    const char* voice_reply = HyperHEN_Toolbox_VoiceGetReply();
+
+    ps5ui::Page page("id_hh_page_qwen", toolbox_i18n::tr("hh.qwen.title"));
     page.label("id_hh_qwen_status",
-               std::string("Status: ") + HyperHEN_Toolbox_GetQwenStatus())
-        .list("id_hh_qwen_mode", "Operating Mode",
+               std::string("Status: ") + (profile ? profile : "Ready"))
+        .list("id_hh_qwen_mode", toolbox_i18n::tr("hh.qwen.mode"),
               [](ps5ui::ListBuilder& L) {
-                L.item("id_hh_qwen_mode_0", "Off", "0")
-                    .item("id_hh_qwen_mode_1", "On (Manual)", "1")
-                    .item("id_hh_qwen_mode_2", "Auto (7B Idle / 1.5B Game)", "2");
+                L.item("id_hh_qwen_mode_0", toolbox_i18n::tr("hh.qwen.mode.off"), "0")
+                    .item("id_hh_qwen_mode_1", toolbox_i18n::tr("hh.qwen.mode.on"), "1")
+                    .item("id_hh_qwen_mode_2", toolbox_i18n::tr("hh.qwen.mode.auto"), "2");
               },
-              "Automatic Zen 2 & PS5 Pro model switching", "2")
-        .text_field("id_hh_qwen_prompt", "Ask Qwen AI",
-                    "Enter prompt for local CPU inference", "basic_latin", "1",
+              toolbox_i18n::tr("hh.qwen.mode.sub"), "2")
+        .text_field("id_hh_qwen_prompt", toolbox_i18n::tr("hh.qwen.prompt"),
+                    toolbox_i18n::tr("hh.qwen.prompt.sub"), "basic_latin", "1",
                     "256", "Ask anything...", std::nullopt, std::nullopt, "")
-        .button("id_hh_qwen_unload", "Unload Model Now",
-                "Free GDDR6 RAM immediately");
+        .label("id_hh_qwen_reply_lbl",
+               std::string("AI: ") + (qwen_reply ? qwen_reply : "-"))
+        .text_field("id_hh_qwen_voice", toolbox_i18n::tr("hh.qwen.voice"),
+                    toolbox_i18n::tr("hh.qwen.voice.sub"), "basic_latin", "1",
+                    "256", "Unendlich Leben / LED Cyan...", std::nullopt,
+                    std::nullopt, "")
+        .label("id_hh_voice_reply_lbl",
+               std::string("Voice: ") + (voice_reply ? voice_reply : "-"))
+        .button("id_hh_qwen_dl_7b", toolbox_i18n::tr("hh.qwen.dl.7b"),
+                toolbox_i18n::tr("hh.qwen.dl.7b.sub"))
+        .button("id_hh_qwen_dl_7b_pro", toolbox_i18n::tr("hh.qwen.dl.7b_pro"),
+                toolbox_i18n::tr("hh.qwen.dl.7b_pro.sub"))
+        .button("id_hh_qwen_dl_15b", toolbox_i18n::tr("hh.qwen.dl.15b"),
+                toolbox_i18n::tr("hh.qwen.dl.15b.sub"))
+        .button("id_hh_qwen_dl_3b_pro", toolbox_i18n::tr("hh.qwen.dl.3b_pro"),
+                toolbox_i18n::tr("hh.qwen.dl.3b_pro.sub"))
+        .button("id_hh_qwen_unload", toolbox_i18n::tr("hh.qwen.unload"),
+                toolbox_i18n::tr("hh.qwen.unload.sub"));
     xml_buffer = page.build();
   } else if (sub_id == "cheat_ai") {
-    ps5ui::Page page("id_hh_page_cheat_ai", "Cheat Engine KI");
+    const int matches = HyperHEN_Toolbox_CheatGetMatchCount();
+    ps5ui::Page page("id_hh_page_cheat_ai", toolbox_i18n::tr("hh.cheat.title"));
     page.label("id_hh_cheat_status",
-               std::string("Scanner: ") + HyperHEN_Toolbox_GetCheatStatus())
-        .list("id_hh_cheat_mode", "Engine Mode",
+               "Matches: " + std::to_string(matches))
+        .list("id_hh_cheat_mode", toolbox_i18n::tr("hh.cheat.mode"),
               [](ps5ui::ListBuilder& L) {
-                L.item("id_hh_cheat_mode_0", "Off", "0")
-                    .item("id_hh_cheat_mode_1", "On", "1")
-                    .item("id_hh_cheat_mode_2", "Auto-Attach Game", "2");
+                L.item("id_hh_cheat_mode_0", toolbox_i18n::tr("hh.cheat.mode.off"), "0")
+                    .item("id_hh_cheat_mode_1", toolbox_i18n::tr("hh.cheat.mode.on"), "1")
+                    .item("id_hh_cheat_mode_2", toolbox_i18n::tr("hh.cheat.mode.auto"), "2");
               },
-              "Safe-bounds process memory scanner", "2")
-        .list("id_hh_cheat_type", "Value Type",
+              toolbox_i18n::tr("hh.cheat.mode.sub"), "2")
+        .text_field("id_hh_cheat_autopilot",
+                    toolbox_i18n::tr("hh.cheat.autopilot"),
+                    toolbox_i18n::tr("hh.cheat.autopilot.sub"), "basic_latin",
+                    "1", "256", "Suche 999 Munition / Freeze...", std::nullopt,
+                    std::nullopt, "")
+        .list("id_hh_cheat_type", toolbox_i18n::tr("hh.cheat.type"),
               [](ps5ui::ListBuilder& L) {
                 L.item("id_hh_cheat_type_0", "Int32", "0")
                     .item("id_hh_cheat_type_1", "Int64", "1")
                     .item("id_hh_cheat_type_2", "Float", "2");
               },
-              "Target data type for memory search", "0")
-        .text_field("id_hh_cheat_val", "Search / Freeze Value",
-                    "Numeric value to scan or lock on CPU 15", "number", "1",
+              toolbox_i18n::tr("hh.cheat.type.sub"), "0")
+        .text_field("id_hh_cheat_val", toolbox_i18n::tr("hh.cheat.val"),
+                    toolbox_i18n::tr("hh.cheat.val.sub"), "number", "1",
                     "20", "100", std::nullopt, std::nullopt, "")
-        .button("id_hh_cheat_scan", "New Scan", "Scan active game process")
-        .button("id_hh_cheat_next", "Next Scan", "Filter previous results")
-        .toggle("id_hh_cheat_freeze", "Freeze Matches", false,
-                "Lock found addresses on background core")
-        .button("id_hh_cheat_export", "AI Analyze & Export JSON",
-                "Generate cheat file in /data/HyperHEN/cheats/");
+        .button("id_hh_cheat_scan", toolbox_i18n::tr("hh.cheat.scan"),
+                toolbox_i18n::tr("hh.cheat.scan.sub"))
+        .button("id_hh_cheat_next", toolbox_i18n::tr("hh.cheat.next"),
+                toolbox_i18n::tr("hh.cheat.next.sub"))
+        .toggle("id_hh_cheat_freeze", toolbox_i18n::tr("hh.cheat.freeze"), false,
+                toolbox_i18n::tr("hh.cheat.freeze.sub"))
+        .button("id_hh_cheat_export", toolbox_i18n::tr("hh.cheat.export"),
+                toolbox_i18n::tr("hh.cheat.export.sub"));
     xml_buffer = page.build();
   } else if (sub_id == "daemon") {
-    ps5ui::Page page("id_hh_page_daemon", "Daemon Control & Terminal");
+    const char* daemon_status = HyperHEN_Toolbox_DaemonGetStatusText();
+    const char* term_out = HyperHEN_Toolbox_TerminalGetOutput();
+    ps5ui::Page page("id_hh_page_daemon", toolbox_i18n::tr("hh.daemon.title"));
     page.label("id_hh_daemon_status",
-               std::string("Daemon: ") + HyperHEN_Toolbox_GetDaemonStatus())
-        .list("id_hh_daemon_mode", "Power & Daemon Mode",
+               std::string("Daemon: ") + (daemon_status ? daemon_status : "Ready"))
+        .list("id_hh_daemon_mode", toolbox_i18n::tr("hh.daemon.mode"),
               [](ps5ui::ListBuilder& L) {
-                L.item("id_hh_daemon_mode_0", "Disabled", "0")
-                    .item("id_hh_daemon_mode_1", "Active", "1")
-                    .item("id_hh_daemon_mode_2", "Standby (Smart Eco)", "2");
+                L.item("id_hh_daemon_mode_0", toolbox_i18n::tr("hh.daemon.mode.off"), "0")
+                    .item("id_hh_daemon_mode_1", toolbox_i18n::tr("hh.daemon.mode.on"), "1")
+                    .item("id_hh_daemon_mode_2", toolbox_i18n::tr("hh.daemon.mode.eco"), "2");
               },
-              "CPU core 15 background scheduling policy", "2")
-        .text_field("id_hh_term_cmd", "Root Terminal Command",
-                    "Commands: help, status, root, pid, peek, poke, lua, ai",
-                    "basic_latin", "1", "256", "status", std::nullopt,
-                    std::nullopt, "status")
+              toolbox_i18n::tr("hh.daemon.mode.sub"), "2")
+        .text_field("id_hh_term_cmd", toolbox_i18n::tr("hh.term.cmd"),
+                    toolbox_i18n::tr("hh.term.cmd.sub"), "basic_latin", "1",
+                    "256", "status", std::nullopt, std::nullopt, "status")
         .label("id_hh_term_out",
-               std::string("Output: ") + HyperHEN_Toolbox_GetTerminalOutput());
+               std::string("Output: ") + (term_out ? term_out : "-"));
     xml_buffer = page.build();
   } else if (sub_id == "audio") {
-    ps5ui::Page page("id_hh_page_audio", "Audio & MP3 Player");
+    const char* track = HyperHEN_Toolbox_AudioGetTrackName();
+    ps5ui::Page page("id_hh_page_audio", toolbox_i18n::tr("hh.audio.title"));
     page.label("id_hh_audio_status",
-               std::string("Player: ") + HyperHEN_Toolbox_GetAudioStatus())
-        .list("id_hh_audio_mode", "Playback Mode",
+               std::string("Player: ") + (track ? track : "Idle"))
+        .list("id_hh_audio_mode", toolbox_i18n::tr("hh.audio.mode"),
               [](ps5ui::ListBuilder& L) {
-                L.item("id_hh_audio_mode_0", "Off", "0")
-                    .item("id_hh_audio_mode_1", "On", "1")
-                    .item("id_hh_audio_mode_2", "Auto (Pause in Game)", "2");
+                L.item("id_hh_audio_mode_0", toolbox_i18n::tr("hh.audio.mode.off"), "0")
+                    .item("id_hh_audio_mode_1", toolbox_i18n::tr("hh.audio.mode.on"), "1")
+                    .item("id_hh_audio_mode_2", toolbox_i18n::tr("hh.audio.mode.auto"), "2");
               },
-              "Background SceAudioOut MP3 & stream engine", "1")
-        .button("id_hh_audio_scan", "Scan USB & /data/HyperHEN/music",
-                "Index MP3 tracks on /mnt/usb0..7")
-        .button("id_hh_audio_play_pause", "Play / Pause",
-                "Toggle current track playback")
-        .button("id_hh_audio_next", "Next Track", "Skip to next playlist item")
-        .list("id_hh_audio_route", "Audio Output Route",
+              toolbox_i18n::tr("hh.audio.mode.sub"), "1")
+        .button("id_hh_audio_scan", toolbox_i18n::tr("hh.audio.scan"),
+                toolbox_i18n::tr("hh.audio.scan.sub"))
+        .button("id_hh_audio_play_pause", toolbox_i18n::tr("hh.audio.play_pause"),
+                toolbox_i18n::tr("hh.audio.play_pause.sub"))
+        .button("id_hh_audio_next", toolbox_i18n::tr("hh.audio.next"),
+                toolbox_i18n::tr("hh.audio.next.sub"))
+        .list("id_hh_audio_route", toolbox_i18n::tr("hh.audio.route"),
               [](ps5ui::ListBuilder& L) {
                 L.item("id_hh_audio_route_0", "TV / HDMI", "0")
                     .item("id_hh_audio_route_1", "Headphones", "1")
                     .item("id_hh_audio_route_2", "DualSense Speaker", "2");
               },
-              "Hardware output target", "0");
+              toolbox_i18n::tr("hh.audio.route.sub"), "0");
     xml_buffer = page.build();
   } else if (sub_id == "led") {
-    ps5ui::Page page("id_hh_page_led", "LED Control");
-    page.list("id_hh_led_mode", "LED Controller Mode",
+    ps5ui::Page page("id_hh_page_led", toolbox_i18n::tr("hh.led.title"));
+    page.list("id_hh_led_mode", toolbox_i18n::tr("hh.led.mode"),
               [](ps5ui::ListBuilder& L) {
-                L.item("id_hh_led_mode_0", "Off (Stock)", "0")
-                    .item("id_hh_led_mode_1", "On (Custom RGB)", "1")
-                    .item("id_hh_led_mode_2", "Auto (Thermal / Status)", "2");
+                L.item("id_hh_led_mode_0", toolbox_i18n::tr("hh.led.mode.off"), "0")
+                    .item("id_hh_led_mode_1", toolbox_i18n::tr("hh.led.mode.on"), "1")
+                    .item("id_hh_led_mode_2", toolbox_i18n::tr("hh.led.mode.auto"), "2");
               },
-              "DualSense lightbar & console LED (PS5 Pro SMC safe)", "2")
-        .list("id_hh_led_preset", "Color Preset",
+              toolbox_i18n::tr("hh.led.mode.sub"), "2")
+        .list("id_hh_led_preset", toolbox_i18n::tr("hh.led.preset"),
               [](ps5ui::ListBuilder& L) {
                 L.item("id_hh_led_p0", "HyperHEN Cyan", "0")
                     .item("id_hh_led_p1", "PS5 Electric Blue", "1")
@@ -1283,25 +1312,26 @@ void generate_hyperhen_cpp_sub_xml(std::string& xml_buffer,
                     .item("id_hh_led_p6", "Pure White", "6")
                     .item("id_hh_led_p7", "Stealth Dim", "7");
               },
-              "Select RGB color profile", "0");
+              toolbox_i18n::tr("hh.led.preset.sub"), "0");
     xml_buffer = page.build();
   } else {
-    ps5ui::Page page("id_hh_page_xray", "X-Ray 3D HUD");
-    page.list("id_hh_xray_mode", "3D HUD Mode",
+    ps5ui::Page page("id_hh_page_xray", toolbox_i18n::tr("hh.xray.title"));
+    page.list("id_hh_xray_mode", toolbox_i18n::tr("hh.xray.mode"),
               [](ps5ui::ListBuilder& L) {
-                L.item("id_hh_xray_mode_0", "Off", "0")
-                    .item("id_hh_xray_mode_1", "On (Always Visible)", "1")
-                    .item("id_hh_xray_mode_2", "Auto (Thermal Alert > 75C)", "2");
+                L.item("id_hh_xray_mode_0", toolbox_i18n::tr("hh.xray.mode.off"), "0")
+                    .item("id_hh_xray_mode_1", toolbox_i18n::tr("hh.xray.mode.on"), "1")
+                    .item("id_hh_xray_mode_2", toolbox_i18n::tr("hh.xray.mode.auto"), "2");
               },
-              "Isometric 3D APU/GDDR6 thermal & trace overlay", "0")
-        .list("id_hh_xray_alpha", "HUD Opacity",
+              toolbox_i18n::tr("hh.xray.mode.sub"), "0")
+        .list("id_hh_xray_alpha", toolbox_i18n::tr("hh.xray.alpha"),
               [](ps5ui::ListBuilder& L) {
                 L.item("id_hh_xray_a40", "40%", "40")
                     .item("id_hh_xray_a70", "70%", "70")
                     .item("id_hh_xray_a90", "90%", "90");
               },
-              "Overlay transparency", "70")        .toggle("id_hh_xray_hide_game", "Auto-Hide In-Game / Apps", true,
-                "Disable X-Ray HUD completely while a game or app is running");
+              toolbox_i18n::tr("hh.xray.alpha.sub"), "70")
+        .toggle("id_hh_xray_hide_game", toolbox_i18n::tr("hh.xray.hide_game"),
+                true, toolbox_i18n::tr("hh.xray.hide_game.sub"));
 
     xml_buffer = page.build();
   }

@@ -136,6 +136,40 @@ const char* HyperHEN_Toolbox_QwenGetActiveProfile(void) {
     if (p == AIProfile::INGAME_COMPACT) return "1.5B-InGame";
     return "Standby";
 }
+bool HyperHEN_Toolbox_QwenDownloadModel(int model_slot) {
+    if (model_slot < 0 || model_slot > 3) return false;
+    static const char* kFiles[4] = {
+        "qwen2.5-7b-instruct-q4_k_m.gguf",
+        "qwen2.5-7b-instruct-q6_k.gguf",
+        "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+        "qwen2.5-3b-instruct-q4_k_m.gguf"
+    };
+    static const char* kRepos[4] = {
+        "Qwen/Qwen2.5-7B-Instruct-GGUF",
+        "Qwen/Qwen2.5-7B-Instruct-GGUF",
+        "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+        "Qwen/Qwen2.5-3B-Instruct-GGUF"
+    };
+    std::string url = std::string("https://huggingface.co/") + kRepos[model_slot] +
+                      "/resolve/main/" + kFiles[model_slot];
+    std::string dest = std::string("/data/HyperHEN/models/") + kFiles[model_slot];
+    DaemonTerminal::Instance().Execute("ai [Download queued] " + url + " -> " + dest);
+    QwenBrain::Instance().ForceReloadProfile();
+    return true;
+}
+
+void HyperHEN_Toolbox_VoiceCommand(const char* spoken_text) {
+    if (spoken_text) {
+        DaemonTerminal::Instance().ExecuteVoiceCommand(spoken_text);
+    }
+}
+
+const char* HyperHEN_Toolbox_VoiceGetReply(void) {
+    static thread_local std::string vbuf;
+    vbuf = DaemonTerminal::Instance().GetLastVoiceReply();
+    return vbuf.c_str();
+}
+
 
 // =========================================================================
 // 3. TOOLBOX MENU 2: CHEAT ENGINE AI
@@ -172,6 +206,14 @@ void HyperHEN_Toolbox_CheatAskAi(const char* question) {
 
 bool HyperHEN_Toolbox_CheatSaveTable(const char* title_id) {
     return CheatEngineAI::Instance().SaveCheatTable(title_id ? title_id : "UNKNOWN");
+}
+
+void HyperHEN_Toolbox_CheatAutopilot(const char* command_text) {
+    if (command_text) {
+        std::string res = CheatEngineAI::Instance().ExecuteAutopilotCommand(command_text);
+        DaemonTerminal::Instance().Execute("autopilot " + std::string(command_text));
+        (void)res;
+    }
 }
 
 // =========================================================================
@@ -391,10 +433,13 @@ bool HyperHEN_Toolbox_SaveConfig(void) {
         << "[QwenAI]\n"
         << "qwen_enabled=" << (cfg.qwen_enabled ? 1 : 0) << "\n"
         << "qwen_auto_switch=" << (cfg.qwen_auto_switch ? 1 : 0) << "\n"
+        << "voice_bridge_enabled=" << (cfg.voice_bridge_enabled ? 1 : 0) << "\n"
         << "qwen_idle_unload_sec=" << cfg.qwen_idle_unload_sec << "\n"
         << "max_idle_model_gb=" << cfg.max_idle_model_gb << "\n"
         << "qwen_model_idle=" << cfg.qwen_model_idle << "\n"
         << "qwen_model_ingame=" << cfg.qwen_model_ingame << "\n"
+        << "qwen_model_idle_pro=" << cfg.qwen_model_idle_pro << "\n"
+        << "qwen_model_ingame_pro=" << cfg.qwen_model_ingame_pro << "\n"
         << "qwen_threads_idle=" << cfg.qwen_threads_idle << "\n"
         << "qwen_threads_ingame=" << cfg.qwen_threads_ingame << "\n"
         << "qwen_ctx_idle=" << cfg.qwen_ctx_idle << "\n"
@@ -402,6 +447,7 @@ bool HyperHEN_Toolbox_SaveConfig(void) {
         << "[CheatEngineAI]\n"
         << "ce_enabled=" << (cfg.ce_enabled ? 1 : 0) << "\n"
         << "ce_ai_auto=" << (cfg.ce_ai_auto ? 1 : 0) << "\n"
+        << "ce_autopilot_enabled=" << (cfg.ce_autopilot_enabled ? 1 : 0) << "\n"
         << "ce_max_scan_mb=" << cfg.ce_max_scan_mb << "\n"
         << "ce_freeze_interval_ms=" << cfg.ce_freeze_interval_ms << "\n"
         << "ce_cheat_dir=" << cfg.ce_cheat_dir << "\n\n"

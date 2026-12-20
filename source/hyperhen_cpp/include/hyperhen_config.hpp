@@ -1,6 +1,7 @@
 #pragma once
 #include <string>
 #include <fstream>
+#include <filesystem>
 #include <mutex>
 #include <algorithm>
 #include <cstdint>
@@ -10,7 +11,7 @@ namespace hyperhen {
 
 struct HyperConfig {
     // [System]
-    std::string version        = "0.9.6";
+    std::string version        = "0.9.7";
     bool auto_pause_on_overlay = true;
     int  daemon_mode           = 0; // 0=Active, 1=Standby (Eco), 2=Disabled
     bool daemon_auto_eco       = true;
@@ -24,10 +25,13 @@ struct HyperConfig {
     // [QwenAI]
     bool qwen_enabled          = true;
     bool qwen_auto_switch      = true;
+    bool voice_bridge_enabled  = true;
     int  qwen_idle_unload_sec  = 60;
-    int  max_idle_model_gb     = 6;
-    std::string qwen_model_idle   = "/data/HyperHEN/models/qwen2.5-coder-7b-instruct-q4_k_m.gguf";
-    std::string qwen_model_ingame = "/data/HyperHEN/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf";
+    int  max_idle_model_gb     = 6; // Auto-scaled to 7 GB on PS5 Pro
+    std::string qwen_model_idle       = "/data/HyperHEN/models/qwen2.5-7b-instruct-q4_k_m.gguf";
+    std::string qwen_model_idle_pro   = "/data/HyperHEN/models/qwen2.5-7b-instruct-q6_k.gguf";
+    std::string qwen_model_ingame     = "/data/HyperHEN/models/qwen2.5-1.5b-instruct-q4_k_m.gguf";
+    std::string qwen_model_ingame_pro = "/data/HyperHEN/models/qwen2.5-3b-instruct-q4_k_m.gguf";
     int  qwen_threads_idle     = 6;
     int  qwen_threads_ingame   = 3;
     int  qwen_ctx_idle         = 2048;
@@ -36,6 +40,7 @@ struct HyperConfig {
     // [CheatEngineAI]
     bool ce_enabled            = true;
     bool ce_ai_auto            = true;
+    bool ce_autopilot_enabled  = true;
     int  ce_max_scan_mb        = 64;
     int  ce_freeze_interval_ms = 50;
     std::string ce_cheat_dir   = "/data/HyperHEN/cheats";
@@ -64,7 +69,7 @@ struct HyperConfig {
     bool xray_3d_board         = true;
     bool xray_traces_anim      = true;
     float xray_opacity         = 0.85f;
-    int  xray_scale_mode       = 1; // 0=Small (0.85x), 1=Medium (1.0x), 2=Large (1.25x)
+    int  xray_scale_mode       = 1; // 0=Small (0.85x), 1=Auto/Medium (1.0x), 2=Large (1.25x)
 };
 
 class ConfigManager {
@@ -72,6 +77,22 @@ public:
     static HyperConfig& Get() {
         static HyperConfig instance;
         return instance;
+    }
+
+    // Dual-Path Model Lookup: checks /data/HyperHEN/models/ first, then falls back to v0.9.5 /data/Hyper/models/
+    static std::string ResolveModelPath(const std::string& configured_path, const char* fallback_filename) {
+        std::error_code ec;
+        if (!configured_path.empty() && std::filesystem::exists(configured_path, ec)) {
+            return configured_path;
+        }
+        if (fallback_filename && fallback_filename[0] != '\0') {
+            std::string hh_path = std::string("/data/HyperHEN/models/") + fallback_filename;
+            if (std::filesystem::exists(hh_path, ec)) return hh_path;
+
+            std::string hyper_v095_path = std::string("/data/Hyper/models/") + fallback_filename;
+            if (std::filesystem::exists(hyper_v095_path, ec)) return hyper_v095_path;
+        }
+        return configured_path;
     }
 
     static bool Load(const std::string& path) {
@@ -104,20 +125,24 @@ public:
             else if (key == "rest_mode_resume_delay_sec") cfg.rest_mode_resume_delay_sec = std::clamp(SafeInt(val, 4), 0, 15);
 
             // [QwenAI]
-            else if (key == "qwen_enabled")         cfg.qwen_enabled = ParseBool(val);
-            else if (key == "qwen_auto_switch")     cfg.qwen_auto_switch = ParseBool(val);
-            else if (key == "qwen_idle_unload_sec") cfg.qwen_idle_unload_sec = std::max(0, SafeInt(val, 60));
-            else if (key == "max_idle_model_gb")    cfg.max_idle_model_gb = std::clamp(SafeInt(val, 6), 1, 6);
-            else if (key == "qwen_model_idle")      cfg.qwen_model_idle = val;
-            else if (key == "qwen_model_ingame")    cfg.qwen_model_ingame = val;
-            else if (key == "qwen_threads_idle")    cfg.qwen_threads_idle = std::clamp(SafeInt(val, 6), 1, 6);
-            else if (key == "qwen_threads_ingame")  cfg.qwen_threads_ingame = std::clamp(SafeInt(val, 3), 1, 4);
-            else if (key == "qwen_ctx_idle")        cfg.qwen_ctx_idle = std::clamp(SafeInt(val, 2048), 256, 4096);
-            else if (key == "qwen_ctx_ingame")      cfg.qwen_ctx_ingame = std::clamp(SafeInt(val, 1024), 256, 2048);
+            else if (key == "qwen_enabled")          cfg.qwen_enabled = ParseBool(val);
+            else if (key == "qwen_auto_switch")      cfg.qwen_auto_switch = ParseBool(val);
+            else if (key == "voice_bridge_enabled")  cfg.voice_bridge_enabled = ParseBool(val);
+            else if (key == "qwen_idle_unload_sec")  cfg.qwen_idle_unload_sec = std::max(0, SafeInt(val, 60));
+            else if (key == "max_idle_model_gb")     cfg.max_idle_model_gb = std::clamp(SafeInt(val, 6), 1, 7);
+            else if (key == "qwen_model_idle")       cfg.qwen_model_idle = val;
+            else if (key == "qwen_model_idle_pro")   cfg.qwen_model_idle_pro = val;
+            else if (key == "qwen_model_ingame")     cfg.qwen_model_ingame = val;
+            else if (key == "qwen_model_ingame_pro") cfg.qwen_model_ingame_pro = val;
+            else if (key == "qwen_threads_idle")     cfg.qwen_threads_idle = std::clamp(SafeInt(val, 6), 1, 6);
+            else if (key == "qwen_threads_ingame")   cfg.qwen_threads_ingame = std::clamp(SafeInt(val, 3), 1, 4);
+            else if (key == "qwen_ctx_idle")         cfg.qwen_ctx_idle = std::clamp(SafeInt(val, 2048), 256, 4096);
+            else if (key == "qwen_ctx_ingame")       cfg.qwen_ctx_ingame = std::clamp(SafeInt(val, 1024), 256, 2048);
 
             // [CheatEngineAI]
             else if (key == "ce_enabled")            cfg.ce_enabled = ParseBool(val);
             else if (key == "ce_ai_auto")            cfg.ce_ai_auto = ParseBool(val);
+            else if (key == "ce_autopilot_enabled")  cfg.ce_autopilot_enabled = ParseBool(val);
             else if (key == "ce_max_scan_mb")        cfg.ce_max_scan_mb = std::clamp(SafeInt(val, 64), 8, 128);
             else if (key == "ce_freeze_interval_ms") cfg.ce_freeze_interval_ms = std::clamp(SafeInt(val, 50), 16, 1000);
             else if (key == "ce_cheat_dir")          cfg.ce_cheat_dir = val;

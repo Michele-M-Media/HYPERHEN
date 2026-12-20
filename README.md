@@ -46,33 +46,14 @@ HyperHEN-branded native Settings interface. The visual system uses a unified
 decoders that do not play APNG display its complete first frame, so animation
 never gates the UI.
 
-### What's new in 0.9.5
 
-- **12.70 startup fix:** the exact route checks Bypervisor completion before
-  starting its dedicated HyperCore, with the corrected upstream 12.70
-  scalar-store offset. Boot through the Toolbox and HyperDeck was confirmed
-  on a 12.70 console. The standalone Bypervisor 12.70 ELF is unchanged.
-- **Manual PRX / SPRX loading:** copy a module to `/data/HyperHEN/plugins/`
-  or `/data/HyperHEN/sprx/`, enter its matching game, then load it from
-  **Toolbox → Plugins → SPRX**. **RaiDougie 1.56.2** is confirmed with
-  **GTA V CUSA00411 v1.56 on FW 10.01**; other plugin/game/firmware
-  combinations still require testing. See the [plugin guide](#plugins-and-sprx).
-- **ShadowMountPlus 1.7 beta11:** both standard and lite Automount engines
-  are updated while retaining HyperHEN's notifications, saved configuration
-  and route restrictions. The other Kstuff / HyperCore engines are retained.
-- **Hyper 7B voice progress:** **Qwen2.5 7B Q5_K_M** has completed a spoken
-  reply on console. It remains **experimental and very slow**; the retained
-  CPU optimizations and 512 MiB weight cache do not establish a new speed
-  benchmark or total memory requirement. The smallest model remains the
-  recommended starting point.
-- **Game memory:** disable Hyper and let its model unload before launching
-  demanding games or testing plugins. A resident 7B model was associated
-  with a GTA V black screen with audio in a reported test; the game opened
-  with Hyper disabled. Concurrent 7B/game operation is not validated.
-- **Continuity:** the 13.00/13.20/13.60 HyperCore path and 13.60 startup
-  runtime fix were already in 0.9.4 and are retained here, together with
-  HyperDeck, Advanced Debug, the 67 exact firmware profiles and the manual
-  WebKit-close handoff.
+What's new in 0.9.7
+
+• DualSense Voice-to-Cheat Autopilot: press L1 + R1 + □ to route voice commands directly to the cheat engine, audio/LED controls, telemetry, or local AI, with live toggle (toggle / umschalten) and original-byte rollback (undo / restore / rückgängig).
+• 3-stage Userland Memory Guard & atomic auto-save: validates userland address bounds, pointer alignment, 4 KB page boundaries, and mutex locks before patching, and saves working cheats automatically to /data/HyperHEN/cheats/<TITLE_ID>_voice.json.
+• PS5 Pro model tiering & In-Game Guard: resolves GGUF files across /data/HyperHEN/models/ and /data/Hyper/models/, scales 7B (idle) / 3B (in-game) on PS5 Pro (1.5B / 0.5B fallback on base PS5), and forces compact models while a game is running.
+• ShellUI & 28-locale i18n: adds Toolbox controls and full translations across all 28 supported languages, plus built-in crash-log diagnostics and per-title .ini profiles.
+• 0.9.6 C++ subsystems foundation: builds on the native C++ subsystems refactor for improved runtime stability and hardware telemetry.
 
 Download [HyperHEN v0.9.5](https://github.com/Michele-M-Media/HYPERHEN/releases/download/HYPERHEN_V0_9_5/HyperHEN-v0.9.5.elf)
 or see the [0.9.5 release](https://github.com/Michele-M-Media/HYPERHEN/releases/tag/HYPERHEN_V0_9_5).
@@ -820,5 +801,4 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) before redistribution.
 
 > HyperHEN is an unofficial homebrew project and is not affiliated with Sony Interactive Entertainment.
 > Use it only on hardware you own and at your own risk. No warranty is provided.
-
 
