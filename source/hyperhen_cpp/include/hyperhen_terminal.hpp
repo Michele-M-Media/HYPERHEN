@@ -94,6 +94,12 @@ public:
                           tel.model_code, tel.soc_temp_c, static_cast<unsigned long long>(tel.free_ram_mb));
             reply = buf;
         } else {
+                    } else if (lower.find("crash") != std::string::npos || lower.find("log") != std::string::npos) {
+            reply = DiagnosticsAnalyzer::AnalyzeCrashLogs();
+        } else if (lower.find("profil") != std::string::npos || lower.find("profile") != std::string::npos) {
+            reply = (lower.find("save") != std::string::npos || lower.find("speicher") != std::string::npos)
+                    ? TitleProfileManager::SaveActiveProfile() : TitleProfileManager::ApplyActiveProfile();
+
             if (!game_running) {
                 QwenBrain::Instance().PreferCompactGameModel(false);
             }
