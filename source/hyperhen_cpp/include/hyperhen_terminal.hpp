@@ -4,6 +4,8 @@
 #include "hyperhen_qwen_brain.hpp"
 #include "hyperhen_cheat_ai.hpp"
 #include "hyperhen_subsystems.hpp"
+#include "hyperhen_diagnostics.hpp"
+#include "hyperhen_profiles.hpp"
 #include "hyperhen_led.hpp"
 #include <string>
 #include <sstream>
