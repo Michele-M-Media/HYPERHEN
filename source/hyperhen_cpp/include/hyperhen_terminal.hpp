@@ -106,6 +106,10 @@ public:
             QwenBrain::Instance().SubmitPrompt(spoken_text);
             reply = "[Voice -> Qwen AI] Prompt sent: " + spoken_text;
         }
+        } else if (lower.find("profil") != std::string::npos || lower.find("profile") != std::string::npos) {
+            reply = (lower.find("save") != std::string::npos || lower.find("speicher") != std::string::npos)
+                    ? TitleProfileManager::SaveActiveProfile() : TitleProfileManager::ApplyActiveProfile();
+        } else {
 
         {
             std::lock_guard<std::mutex> lock(mtx_);
