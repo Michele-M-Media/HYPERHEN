@@ -126,6 +126,16 @@ public:
             std::string rest;
             std::getline(iss, rest);
             size_t first = rest.find_first_not_of(" \t");
+        } else if (lower.find("crash") != std::string::npos || lower.find("fehler") != std::string::npos ||
+                   lower.find("diagnose") != std::string::npos || lower.find("log") != std::string::npos) {
+            reply = DiagnosticsAnalyzer::AnalyzeCrashLogs();
+        } else if (lower.find("profil") != std::string::npos || lower.find("profile") != std::string::npos) {
+            if (lower.find("speicher") != std::string::npos || lower.find("save") != std::string::npos) {
+                reply = TitleProfileManager::SaveActiveProfile();
+            } else {
+                reply = TitleProfileManager::ApplyActiveProfile();
+            }
+
             if (first != std::string::npos) rest = rest.substr(first);
             if (cmd == "voice") {
                 ExecuteVoiceCommand(rest);
