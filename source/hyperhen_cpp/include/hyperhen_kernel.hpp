@@ -141,18 +141,6 @@ public:
     static bool SafeReadMemory(int pid, uint64_t addr, void* out_buf, size_t len) {
         if (!out_buf || !IsValidUserOrKernelAddress(addr, len)) return false;
         if (!GetTelemetry().kernel_rw_active) return false;
- }
-            // Thread-safe Userland-Only Memory Guard for AI Cheats (prevents Kernel Panics, Page-Faults & ptrace Races)
-    static bool GuardUserWrite(int pid, uint64_t addr, const void* in_buf, size_t len) {
-        if (!in_buf || len == 0 || len > 4096) return false;
-        if (addr < 0x0000000000400000ULL || (addr + len) > 0x00007FFFFFFFFFFFULL) return false;
-        if (((addr & 0xFFFULL) + len) > 0x1000ULL) return false;
-
-        static std::mutex ptrace_guard_mtx;
-        std::lock_guard<std::mutex> lock(ptrace_guard_mtx);
-        return SafeWriteMemory(pid, addr, in_buf, len);
-    }
-
 
 #if HAS_PS5_PAYLOAD_KERNEL_SDK
         if (addr >= 0xFFFF800000000000ULL) {
@@ -178,6 +166,17 @@ public:
         if (target_pid <= 0) return false;
 
         return ReadWriteGameProcessMemory(target_pid, addr, const_cast<void*>(in_buf), len, true);
+    }
+
+    // Thread-safe Userland-Only Memory Guard for AI Cheats (prevents Kernel Panics, Page-Faults & ptrace Races)
+    static bool GuardUserWrite(int pid, uint64_t addr, const void* in_buf, size_t len) {
+        if (!in_buf || len == 0 || len > 4096) return false;
+        if (addr < 0x0000000000400000ULL || (addr + len) > 0x00007FFFFFFFFFFFULL) return false;
+        if (((addr & 0xFFFULL) + len) > 0x1000ULL) return false;
+
+        static std::mutex ptrace_guard_mtx;
+        std::lock_guard<std::mutex> lock(ptrace_guard_mtx);
+        return SafeWriteMemory(pid, addr, in_buf, len);
     }
 
 private:
