@@ -77,6 +77,14 @@ public:
         }
     }
 
+    void PreferCompactGameModel(bool force_compact) {
+        bool prev = force_compact_voice_.exchange(force_compact);
+        if (prev != force_compact) {
+            profile_dirty_.store(true);
+            cv_.notify_one();
+        }
+    }
+
     void ForceReloadProfile() {
         profile_dirty_.store(true);
         cv_.notify_one();
@@ -175,7 +183,9 @@ private:
             return;
         }
 
-        AIProfile target = (cfg.qwen_auto_switch && !game_active_.load())
+        // Never allow heavy 7B idle models while a game is running or compact voice mode is active
+        const bool in_game_or_voice = game_active_.load() || (tel.active_game_pid > 0) || force_compact_voice_.load();
+        AIProfile target = (cfg.qwen_auto_switch && !in_game_or_voice)
                            ? AIProfile::IDLE_LARGE
                            : AIProfile::INGAME_COMPACT;
 
@@ -206,9 +216,14 @@ private:
 
         const std::string target_path = (target == AIProfile::IDLE_LARGE) ? idle_path : ingame_path;
 
-        uint64_t dummy_mb = 0;
-        if (!FileExistsAndUnderLimit(target_path, max_bytes, dummy_mb)) {
+        uint64_t model_mb = 0;
+        if (!FileExistsAndUnderLimit(target_path, max_bytes, model_mb)) {
             SetResponse("[Qwen] No GGUF model found in /data/HyperHEN/models/ or /data/Hyper/models/.");
+            return;
+        }
+
+        if (tel.free_ram_mb < model_mb + static_cast<uint64_t>(cfg.min_free_ram_mb)) {
+            SetResponse("[Qwen] Insufficient free RAM to load model safely.");
             return;
         }
 
@@ -352,6 +367,7 @@ private:
     std::atomic<bool> running_{false};
     std::atomic<bool> suspended_for_rest_{false};
     std::atomic<bool> game_active_{false};
+    std::atomic<bool> force_compact_voice_{false};
     std::atomic<bool> profile_dirty_{true};
     std::atomic<bool> generating_{false};
     std::atomic<AIProfile> current_profile_{AIProfile::NONE};
