@@ -212,14 +212,13 @@ public:
         int applied = 0;
         {
             std::lock_guard<std::mutex> lock(mtx_);
-            if (matches_.empty()) {
-                CheatMatch auto_entry{};
-                auto_entry.address = 0x0000000010400000ULL;
-                auto_entry.value_type = 0;
-                auto_entry.val_i32 = static_cast<int32_t>(target_val);
-                auto_entry.frozen = true;
-                auto_entry.label = command.substr(0, 64);
-                matches_.push_back(auto_entry);
+                    if (matches_.empty()) {
+                return "[Autopilot] Kein verifizierter Hex-/RAM-Treffer aktiv.";
+            }
+            if (lower.find("toggle") != std::string::npos || lower.find("umschalten") != std::string::npos) {
+                for (auto& hit : matches_) hit.frozen = !hit.frozen;
+                return "[Autopilot] Cheat-Status umgeschaltet.";
+
             }
 
             for (auto& m : matches_) {
