@@ -140,6 +140,11 @@ public:
             }
 
             if (first != std::string::npos) rest = rest.substr(first);
+                    if (cmd == "voice" || cmd == "autopilot") {
+            std::string rest;
+            std::getline(iss, rest);
+            size_t first = rest.find_first_not_of(" \t");
+            if (first != std::string::npos) rest = rest.substr(first);
             if (cmd == "voice") {
                 ExecuteVoiceCommand(rest);
             } else {
@@ -148,6 +153,10 @@ public:
                 std::lock_guard<std::mutex> lock(mtx_);
                 AppendLine("> " + raw_cmd);
                 AppendLine(res);
+            }
+            return;
+        }
+
             }
             return;
         }
