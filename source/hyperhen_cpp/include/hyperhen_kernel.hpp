@@ -141,7 +141,7 @@ public:
     static bool SafeReadMemory(int pid, uint64_t addr, void* out_buf, size_t len) {
         if (!out_buf || !IsValidUserOrKernelAddress(addr, len)) return false;
         if (!GetTelemetry().kernel_rw_active) return false;
-
+ }
             // Thread-safe Userland-Only Memory Guard for AI Cheats (prevents Kernel Panics, Page-Faults & ptrace Races)
     static bool GuardUserWrite(int pid, uint64_t addr, const void* in_buf, size_t len) {
         if (!in_buf || len == 0 || len > 4096) return false;
